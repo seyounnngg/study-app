@@ -40,7 +40,9 @@ export function parseBatchResponse(raw: string, expectedPages: number[]): Parsed
 
   const sections: ParsedSection[] = [];
   for (const block of blocks) {
-    const lines = block.split("\n");
+    // Some providers (Gemini) indent every line of the response uniformly;
+    // strip that per-line so PAGES:/TITLE: still match at line start.
+    const lines = block.split("\n").map((l) => l.replace(/^[ \t]+/, ""));
     const pagesMatch = lines[0]?.match(/^PAGES:\s*(.+)$/i);
     if (!pagesMatch) return null;
 
@@ -80,7 +82,9 @@ async function translateChunk(pages: ExtractedPage[]): Promise<Section[]> {
 
   const expectedPages = pages.map((p) => p.pageNumber);
   const truncated =
-    result.provider === "openai" && result.finishReason !== undefined && result.finishReason !== "stop";
+    (result.provider === "openai" || result.provider === "gemini") &&
+    result.finishReason !== undefined &&
+    result.finishReason !== "stop";
   const parsed = truncated ? null : parseBatchResponse(result.text, expectedPages);
 
   if (parsed) {
@@ -143,7 +147,7 @@ export async function translateDocument(docId: string): Promise<void> {
         id: randomUUID(),
         pages: [page.pageNumber],
         translatedText: `이 페이지 번역에 실패했습니다: ${message}`,
-        translateMeta: { provider: "openai", model: "-", durationMs: 0, fellBack: false },
+        translateMeta: { provider: "gemini", model: "-", durationMs: 0, fellBack: false },
       }));
       await appendSections(docId, errorSections);
     }

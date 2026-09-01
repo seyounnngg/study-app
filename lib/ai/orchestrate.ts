@@ -1,3 +1,4 @@
+import { completeWithGemini } from "@/lib/ai/gemini";
 import { completeWithOpenAI } from "@/lib/ai/openai";
 import { completeWithOllama } from "@/lib/ai/ollama";
 import {
@@ -8,28 +9,45 @@ import {
   ProviderUnavailableError,
 } from "@/lib/ai/types";
 
+function fallbackReasonFor(provider: string, err: unknown): string {
+  if (err instanceof ProviderAuthError) return `${provider} 키가 유효하지 않아`;
+  if (err instanceof ProviderUnavailableError) return `${provider}를 사용할 수 없어`;
+  return `${provider}에서 알 수 없는 오류가 발생해`;
+}
+
+// Gemini free tier first (no cost), OpenAI as a paid safety net, local
+// Ollama as the last resort if both hosted providers are unreachable.
 export async function runWithFallback(prompt: string): Promise<FallbackResult> {
   try {
-    const result = await completeWithOpenAI(prompt);
+    const result = await completeWithGemini(prompt);
     return { ...result, fellBack: false };
-  } catch (openaiErr) {
-    const openaiMessage = openaiErr instanceof Error ? openaiErr.message : String(openaiErr);
-    const reason =
-      openaiErr instanceof ProviderAuthError
-        ? "OpenAI 키가 유효하지 않아 로컬 Ollama로 전환했습니다."
-        : openaiErr instanceof ProviderUnavailableError
-          ? "OpenAI를 사용할 수 없어 로컬 Ollama로 전환했습니다."
-          : "알 수 없는 오류로 로컬 Ollama로 전환했습니다.";
+  } catch (geminiErr) {
+    const geminiMessage = geminiErr instanceof Error ? geminiErr.message : String(geminiErr);
+    const geminiReason = fallbackReasonFor("Gemini", geminiErr);
 
     try {
-      const result = await completeWithOllama(prompt);
-      return { ...result, fellBack: true, fallbackReason: reason };
-    } catch (ollamaErr) {
-      const ollamaMessage = ollamaErr instanceof Error ? ollamaErr.message : String(ollamaErr);
-      // Surface both failures — silently showing only the Ollama fallback
-      // error (e.g. "connection refused" on a deployment with no Ollama)
-      // hides the actual OpenAI failure reason that triggered the fallback.
-      throw new Error(`OpenAI 실패: ${openaiMessage} / Ollama 실패: ${ollamaMessage}`);
+      const result = await completeWithOpenAI(prompt);
+      return { ...result, fellBack: true, fallbackReason: `${geminiReason} OpenAI로 전환했습니다.` };
+    } catch (openaiErr) {
+      const openaiMessage = openaiErr instanceof Error ? openaiErr.message : String(openaiErr);
+      const openaiReason = fallbackReasonFor("OpenAI", openaiErr);
+
+      try {
+        const result = await completeWithOllama(prompt);
+        return {
+          ...result,
+          fellBack: true,
+          fallbackReason: `Gemini, OpenAI 모두 사용할 수 없어(${openaiReason}) 로컬 Ollama로 전환했습니다.`,
+        };
+      } catch (ollamaErr) {
+        const ollamaMessage = ollamaErr instanceof Error ? ollamaErr.message : String(ollamaErr);
+        // Surface all three failures — silently showing only the last
+        // error hides which upstream provider actually caused the chain
+        // to fall through to Ollama.
+        throw new Error(
+          `Gemini 실패: ${geminiMessage} / OpenAI 실패: ${openaiMessage} / Ollama 실패: ${ollamaMessage}`,
+        );
+      }
     }
   }
 }
