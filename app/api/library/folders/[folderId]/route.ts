@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { renameFolder } from "@/lib/library/store";
+import { deleteFolder, renameFolder } from "@/lib/library/store";
 
 export async function PATCH(request: Request, ctx: RouteContext<"/api/library/folders/[folderId]">) {
   const { folderId } = await ctx.params;
@@ -14,5 +14,16 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/library/fo
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 404 });
+  }
+}
+
+export async function DELETE(_request: Request, ctx: RouteContext<"/api/library/folders/[folderId]">) {
+  const { folderId } = await ctx.params;
+  try {
+    await deleteFolder(folderId);
+    return NextResponse.json({ ok: true });
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: message }, { status: 409 });
   }
 }

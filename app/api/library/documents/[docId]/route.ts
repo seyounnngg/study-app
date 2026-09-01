@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getDocument, moveDocument, renameDocument } from "@/lib/library/store";
+import { deleteDocument, getDocument, moveDocument, renameDocument } from "@/lib/library/store";
 
 export async function GET(_request: Request, ctx: RouteContext<"/api/library/documents/[docId]">) {
   const { docId } = await ctx.params;
@@ -30,4 +30,10 @@ export async function PATCH(request: Request, ctx: RouteContext<"/api/library/do
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 404 });
   }
+}
+
+export async function DELETE(_request: Request, ctx: RouteContext<"/api/library/documents/[docId]">) {
+  const { docId } = await ctx.params;
+  await deleteDocument(docId);
+  return NextResponse.json({ ok: true });
 }

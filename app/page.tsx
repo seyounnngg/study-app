@@ -75,6 +75,23 @@ export default function Home() {
     });
   }
 
+  async function handleDeleteFolder(id: string, name: string) {
+    if (!confirm(`"${name}" 폴더를 삭제할까요? (안에 문서나 하위 폴더가 있으면 삭제되지 않아요)`)) return;
+    const res = await fetch(`/api/library/folders/${id}`, { method: "DELETE" });
+    if (!res.ok) {
+      const data = await res.json().catch(() => null);
+      alert(data?.error ?? "폴더 삭제에 실패했습니다.");
+      return;
+    }
+    setSubfolders((prev) => prev.filter((f) => f.id !== id));
+  }
+
+  async function handleDeleteDocument(id: string, name: string) {
+    if (!confirm(`"${name}" 문서를 삭제할까요? 되돌릴 수 없어요.`)) return;
+    setDocuments((prev) => prev.filter((d) => d.id !== id));
+    await fetch(`/api/library/documents/${id}`, { method: "DELETE" });
+  }
+
   function openFolder(folder: Folder) {
     setFolderPath((prev) => [...prev, folder]);
   }
@@ -150,8 +167,16 @@ export default function Home() {
           {subfolders.map((folder) => (
             <div
               key={folder.id}
-              className="flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 hover:bg-neutral-900"
+              className="group relative flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 hover:bg-neutral-900"
             >
+              <button
+                onClick={() => handleDeleteFolder(folder.id, folder.name)}
+                className="absolute right-2 top-2 hidden h-5 w-5 items-center justify-center rounded text-neutral-500 hover:bg-neutral-800 hover:text-red-400 group-hover:flex"
+                aria-label="폴더 삭제"
+                title="폴더 삭제"
+              >
+                ×
+              </button>
               <button onClick={() => openFolder(folder)} className="text-3xl">
                 📁
               </button>
@@ -172,8 +197,16 @@ export default function Home() {
           {documents.map((doc) => (
             <div
               key={doc.id}
-              className="flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 hover:bg-neutral-900"
+              className="group relative flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 hover:bg-neutral-900"
             >
+              <button
+                onClick={() => handleDeleteDocument(doc.id, doc.name)}
+                className="absolute right-2 top-2 hidden h-5 w-5 items-center justify-center rounded text-neutral-500 hover:bg-neutral-800 hover:text-red-400 group-hover:flex"
+                aria-label="문서 삭제"
+                title="문서 삭제"
+              >
+                ×
+              </button>
               <Link href={`/library/${doc.id}`} className="text-3xl">
                 📄
               </Link>

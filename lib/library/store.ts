@@ -70,6 +70,14 @@ export async function renameFolder(id: string, name: string): Promise<Folder> {
   return updated;
 }
 
+export async function deleteFolder(id: string): Promise<void> {
+  const [subfolders, documents] = await Promise.all([listFolders(id), listDocuments(id)]);
+  if (subfolders.length > 0 || documents.length > 0) {
+    throw new Error("폴더가 비어있지 않습니다. 하위 폴더나 문서를 먼저 삭제하거나 옮기세요.");
+  }
+  await fs.rm(path.join(FOLDERS_DIR, id), { recursive: true, force: true });
+}
+
 // ---- documents ----
 
 function documentDir(id: string) {
@@ -149,6 +157,10 @@ export async function renameDocument(docId: string, name: string): Promise<Docum
   const updated: DocumentMeta = { ...existing, name };
   await writeJson(documentMetaPath(docId), updated);
   return updated;
+}
+
+export async function deleteDocument(docId: string): Promise<void> {
+  await fs.rm(documentDir(docId), { recursive: true, force: true });
 }
 
 export async function moveDocument(docId: string, folderId: string | null): Promise<DocumentMeta> {
