@@ -8,23 +8,23 @@ export type TaskOutcome =
   | { mode: "single"; result: FallbackResult }
   | { mode: "compare"; result: CompareResult };
 
-async function dispatch(prompt: string, mode: AiMode, imageDataUrls?: string[]): Promise<TaskOutcome> {
+async function dispatch(prompt: string, mode: AiMode): Promise<TaskOutcome> {
   if (mode === "compare") {
-    return { mode: "compare", result: await runCompare(prompt, imageDataUrls) };
+    return { mode: "compare", result: await runCompare(prompt) };
   }
   if (mode === "openai") {
-    const result = await completeWithOpenAI(prompt, imageDataUrls);
+    const result = await completeWithOpenAI(prompt);
     return { mode: "single", result: { ...result, fellBack: false } };
   }
   if (mode === "ollama") {
-    const result = await completeWithOllama(prompt, imageDataUrls);
+    const result = await completeWithOllama(prompt);
     return { mode: "single", result: { ...result, fellBack: false } };
   }
-  return { mode: "single", result: await runWithFallback(prompt, imageDataUrls) };
+  return { mode: "single", result: await runWithFallback(prompt) };
 }
 
-export function translatePage(pageText: string, mode: AiMode, imageDataUrl?: string): Promise<TaskOutcome> {
-  return dispatch(translatePrompt(pageText), mode, imageDataUrl ? [imageDataUrl] : undefined);
+export function translatePage(pageText: string, mode: AiMode): Promise<TaskOutcome> {
+  return dispatch(translatePrompt(pageText), mode);
 }
 
 export function explainPage(koreanText: string, mode: AiMode): Promise<TaskOutcome> {

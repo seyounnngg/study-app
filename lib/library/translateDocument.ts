@@ -1,12 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { readFile } from "node:fs/promises";
 import { config } from "@/lib/config";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { batchTranslatePrompt } from "@/lib/ai/prompts";
 import { translatePage } from "@/lib/ai/tasks";
-import { renderPageImages } from "@/lib/pdf/renderPageImages";
 import type { ExtractedPage } from "@/lib/pdf/extractPages";
-import { appendSections, getDocumentPages, getSourcePdfPath, updateDocumentStatus } from "@/lib/library/store";
+import { appendSections, getDocumentPages, updateDocumentStatus } from "@/lib/library/store";
 import type { Section } from "@/lib/library/types";
 
 export function chunkPages(pages: ExtractedPage[], maxChars: number): ExtractedPage[][] {
@@ -76,12 +74,9 @@ export function parseBatchResponse(raw: string, expectedPages: number[]): Parsed
   return sections;
 }
 
-async function translateChunk(pages: ExtractedPage[], images: Map<number, string>): Promise<Section[]> {
+async function translateChunk(pages: ExtractedPage[]): Promise<Section[]> {
   const prompt = batchTranslatePrompt(pages.map((p) => ({ pageNumber: p.pageNumber, text: p.text })));
-  const imageDataUrls = pages
-    .map((p) => images.get(p.pageNumber))
-    .filter((url): url is string => Boolean(url));
-  const result = await runWithFallback(prompt, imageDataUrls);
+  const result = await runWithFallback(prompt);
 
   const expectedPages = pages.map((p) => p.pageNumber);
   const truncated =
@@ -108,7 +103,7 @@ async function translateChunk(pages: ExtractedPage[], images: Map<number, string
   // chunk's pages individually so we never silently drop content.
   return Promise.all(
     pages.map(async (page): Promise<Section> => {
-      const outcome = await translatePage(page.text, "auto", images.get(page.pageNumber));
+      const outcome = await translatePage(page.text, "auto");
       if (outcome.mode !== "single") {
         throw new Error("translatePage returned a compare outcome for mode 'auto'");
       }
@@ -137,20 +132,10 @@ export async function translateDocument(docId: string): Promise<void> {
   }
 
   const chunks = chunkPages(pages, config.libraryChunkMaxChars);
-  const pdfBuffer = await readFile(getSourcePdfPath(docId));
 
   for (const chunk of chunks) {
-    const pageNumbers = chunk.map((p) => p.pageNumber);
-    let images = new Map<number, string>();
     try {
-      images = await renderPageImages(pdfBuffer, pageNumbers);
-    } catch {
-      // Page images are only used to detect color/underline emphasis for
-      // bolding — not required for translation itself, so degrade gracefully.
-    }
-
-    try {
-      const sections = await translateChunk(chunk, images);
+      const sections = await translateChunk(chunk);
       await appendSections(docId, sections);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

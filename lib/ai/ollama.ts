@@ -1,10 +1,8 @@
 import { config } from "@/lib/config";
 import { type AiResult, ProviderUnavailableError } from "@/lib/ai/types";
 
-export async function completeWithOllama(prompt: string, imageDataUrls?: string[]): Promise<AiResult> {
+export async function completeWithOllama(prompt: string): Promise<AiResult> {
   const start = Date.now();
-  // Ollama's /api/chat expects raw base64 (no "data:image/...;base64," prefix).
-  const images = imageDataUrls?.map((url) => url.replace(/^data:image\/\w+;base64,/, ""));
 
   let response: Response;
   try {
@@ -13,7 +11,7 @@ export async function completeWithOllama(prompt: string, imageDataUrls?: string[
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: config.ollamaModel,
-        messages: [{ role: "user", content: prompt, ...(images && images.length > 0 ? { images } : {}) }],
+        messages: [{ role: "user", content: prompt }],
         stream: false,
       }),
     });

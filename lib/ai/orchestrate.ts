@@ -8,9 +8,9 @@ import {
   ProviderUnavailableError,
 } from "@/lib/ai/types";
 
-export async function runWithFallback(prompt: string, imageDataUrls?: string[]): Promise<FallbackResult> {
+export async function runWithFallback(prompt: string): Promise<FallbackResult> {
   try {
-    const result = await completeWithOpenAI(prompt, imageDataUrls);
+    const result = await completeWithOpenAI(prompt);
     return { ...result, fellBack: false };
   } catch (openaiErr) {
     const openaiMessage = openaiErr instanceof Error ? openaiErr.message : String(openaiErr);
@@ -22,7 +22,7 @@ export async function runWithFallback(prompt: string, imageDataUrls?: string[]):
           : "알 수 없는 오류로 로컬 Ollama로 전환했습니다.";
 
     try {
-      const result = await completeWithOllama(prompt, imageDataUrls);
+      const result = await completeWithOllama(prompt);
       return { ...result, fellBack: true, fallbackReason: reason };
     } catch (ollamaErr) {
       const ollamaMessage = ollamaErr instanceof Error ? ollamaErr.message : String(ollamaErr);
@@ -34,11 +34,8 @@ export async function runWithFallback(prompt: string, imageDataUrls?: string[]):
   }
 }
 
-export async function runCompare(prompt: string, imageDataUrls?: string[]): Promise<CompareResult> {
-  const [openai, ollama] = await Promise.allSettled([
-    completeWithOpenAI(prompt, imageDataUrls),
-    completeWithOllama(prompt, imageDataUrls),
-  ]);
+export async function runCompare(prompt: string): Promise<CompareResult> {
+  const [openai, ollama] = await Promise.allSettled([completeWithOpenAI(prompt), completeWithOllama(prompt)]);
 
   return {
     openai: toOutcome("openai", openai),
