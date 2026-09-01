@@ -1,14 +1,169 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { Suspense, useRef, useState } from "react";
+import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
 import ProviderStatusBadge from "@/components/ProviderStatusBadge";
 import CreateMenu from "@/components/CreateMenu";
 import UploadDialog from "@/components/UploadForm";
 import NameEditor from "@/components/NameEditor";
+import ItemMenu, { useOpenMenu } from "@/components/ItemMenu";
+import FolderPicker from "@/components/FolderPicker";
+import Thumbnail from "@/components/Thumbnail";
 import type { DocumentMeta, Folder } from "@/lib/library/types";
 
+type SortBy = "newest" | "oldest" | "name";
+
+function sortItems<T extends { name: string; createdAt: string }>(items: T[], sortBy: SortBy): T[] {
+  const copy = [...items];
+  if (sortBy === "name") return copy.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  if (sortBy === "oldest") return copy.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return copy.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+// Fires onLongPress after a hold; guards the following click so a long
+// press doesn't also trigger the card's normal tap-to-open navigation.
+function useLongPress(onLongPress: () => void, delay = 500) {
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const firedRef = useRef(false);
+
+  function start() {
+    firedRef.current = false;
+    timerRef.current = setTimeout(() => {
+      firedRef.current = true;
+      onLongPress();
+    }, delay);
+  }
+  function clear() {
+    if (timerRef.current) clearTimeout(timerRef.current);
+  }
+  function guardClick(e: { preventDefault: () => void; stopPropagation: () => void }) {
+    if (firedRef.current) {
+      e.preventDefault();
+      e.stopPropagation();
+      firedRef.current = false;
+    }
+  }
+
+  return { onPointerDown: start, onPointerUp: clear, onPointerLeave: clear, onClickCapture: guardClick };
+}
+
+type MoveTarget = { type: "folder" | "document"; id: string; name: string };
+
+function FolderCard({
+  folder,
+  menuOpen,
+  onMenuOpenChange,
+  onOpen,
+  onSaveName,
+  onMove,
+  onDelete,
+  renaming,
+  onRenamingChange,
+}: {
+  folder: Folder;
+  menuOpen: boolean;
+  onMenuOpenChange: (open: boolean) => void;
+  onOpen: () => void;
+  onSaveName: (name: string) => void;
+  onMove: () => void;
+  onDelete: () => void;
+  renaming: boolean;
+  onRenamingChange: (v: boolean) => void;
+}) {
+  const longPress = useLongPress(() => onMenuOpenChange(true));
+  return (
+    <div
+      {...longPress}
+      className="group relative flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 hover:bg-neutral-900"
+    >
+      <div className="absolute right-1 top-1 opacity-0 group-hover:opacity-100">
+        <ItemMenu
+          open={menuOpen}
+          onOpenChange={onMenuOpenChange}
+          onRename={() => onRenamingChange(true)}
+          onMove={onMove}
+          onDelete={onDelete}
+        />
+      </div>
+      <button onClick={onOpen} className="text-3xl">
+        📁
+      </button>
+      <NameEditor
+        value={folder.name}
+        onSave={onSaveName}
+        editing={renaming}
+        onEditingChange={onRenamingChange}
+        className="text-sm text-neutral-200"
+      />
+    </div>
+  );
+}
+
+function DocumentCard({
+  doc,
+  menuOpen,
+  onMenuOpenChange,
+  onSaveName,
+  onMove,
+  onDelete,
+  renaming,
+  onRenamingChange,
+  statusLabel,
+}: {
+  doc: DocumentMeta;
+  menuOpen: boolean;
+  onMenuOpenChange: (open: boolean) => void;
+  onSaveName: (name: string) => void;
+  onMove: () => void;
+  onDelete: () => void;
+  renaming: boolean;
+  onRenamingChange: (v: boolean) => void;
+  statusLabel: string;
+}) {
+  const longPress = useLongPress(() => onMenuOpenChange(true));
+  return (
+    <div
+      {...longPress}
+      className="group relative flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 hover:bg-neutral-900"
+    >
+      <div className="absolute right-1 top-1 opacity-0 group-hover:opacity-100">
+        <ItemMenu
+          open={menuOpen}
+          onOpenChange={onMenuOpenChange}
+          onRename={() => onRenamingChange(true)}
+          onMove={onMove}
+          onDelete={onDelete}
+        />
+      </div>
+      <Link href={`/library/${doc.id}`} onClickCapture={longPress.onClickCapture}>
+        <Thumbnail docId={doc.id} />
+      </Link>
+      <NameEditor
+        value={doc.name}
+        onSave={onSaveName}
+        editing={renaming}
+        onEditingChange={onRenamingChange}
+        className="text-center text-sm text-neutral-200"
+      />
+      <p className="text-center text-xs text-neutral-600">{statusLabel}</p>
+    </div>
+  );
+}
+
 export default function Home() {
+  return (
+    <Suspense fallback={null}>
+      <HomeContent />
+    </Suspense>
+  );
+}
+
+function HomeContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const currentFolderId = searchParams.get("folderId");
+
   const [folderPath, setFolderPath] = useState<Folder[]>([]);
   const [subfolders, setSubfolders] = useState<Folder[]>([]);
   const [documents, setDocuments] = useState<DocumentMeta[]>([]);
@@ -16,23 +171,34 @@ export default function Home() {
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [folderSubmitting, setFolderSubmitting] = useState(false);
+  const [sortBy, setSortBy] = useState<SortBy>("newest");
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [moveTarget, setMoveTarget] = useState<MoveTarget | null>(null);
+  const menu = useOpenMenu();
 
-  const currentFolder = folderPath.length > 0 ? folderPath[folderPath.length - 1] : null;
-  const currentFolderId = currentFolder?.id ?? null;
-
-  useEffect(() => {
-    const query = currentFolderId === null ? "" : `?parentId=${currentFolderId}`;
-    fetch(`/api/library/folders${query}`)
+  // Adjust state during render (not an effect) on folderId change — this
+  // codebase's established pattern for prop/URL-driven resets.
+  const [lastLoadedFolderId, setLastLoadedFolderId] = useState<string | null | undefined>(undefined);
+  if (lastLoadedFolderId !== currentFolderId) {
+    setLastLoadedFolderId(currentFolderId);
+    const folderQuery = currentFolderId === null ? "" : `?parentId=${currentFolderId}`;
+    fetch(`/api/library/folders${folderQuery}`)
       .then((res) => res.json())
       .then((data) => setSubfolders(data.folders));
-  }, [currentFolderId]);
 
-  useEffect(() => {
-    const query = currentFolderId === null ? "unfiled" : currentFolderId;
-    fetch(`/api/library/documents?folderId=${query}`)
+    const docQuery = currentFolderId === null ? "unfiled" : currentFolderId;
+    fetch(`/api/library/documents?folderId=${docQuery}`)
       .then((res) => res.json())
       .then((data) => setDocuments(data.documents));
-  }, [currentFolderId]);
+
+    if (currentFolderId === null) {
+      setFolderPath([]);
+    } else {
+      fetch(`/api/library/folders/${currentFolderId}/path`)
+        .then((res) => res.json())
+        .then((data) => setFolderPath(data.path));
+    }
+  }
 
   async function handleCreateFolder() {
     if (folderSubmitting) return;
@@ -92,13 +258,37 @@ export default function Home() {
     await fetch(`/api/library/documents/${id}`, { method: "DELETE" });
   }
 
+  async function handleMoveSelect(folderId: string | null) {
+    if (!moveTarget) return;
+    if (moveTarget.type === "folder") {
+      await fetch(`/api/library/folders/${moveTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ parentId: folderId }),
+      });
+      setSubfolders((prev) => prev.filter((f) => f.id !== moveTarget.id));
+    } else {
+      await fetch(`/api/library/documents/${moveTarget.id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ folderId }),
+      });
+      setDocuments((prev) => prev.filter((d) => d.id !== moveTarget.id));
+    }
+    setMoveTarget(null);
+  }
+
   function openFolder(folder: Folder) {
-    setFolderPath((prev) => [...prev, folder]);
+    router.push(`/?folderId=${folder.id}`);
   }
 
   function goToBreadcrumb(index: number) {
     // index -1 means the root ("자료실")
-    setFolderPath((prev) => prev.slice(0, index + 1));
+    if (index === -1) {
+      router.push("/");
+    } else {
+      router.push(`/?folderId=${folderPath[index].id}`);
+    }
   }
 
   function statusLabel(doc: DocumentMeta) {
@@ -108,9 +298,8 @@ export default function Home() {
     return `${doc.pageCount}페이지`;
   }
 
-  const folderLabel = currentFolder
-    ? ["자료실", ...folderPath.map((f) => f.name)].join(" / ")
-    : "자료실 (미지정)";
+  const folderLabel =
+    folderPath.length > 0 ? ["자료실", ...folderPath.map((f) => f.name)].join(" / ") : "자료실 (미지정)";
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100">
@@ -123,29 +312,41 @@ export default function Home() {
       </header>
 
       <main className="mx-auto max-w-4xl p-6">
-        <div className="mb-6 flex flex-wrap items-center gap-2 text-sm">
-          <button
-            onClick={() => goToBreadcrumb(-1)}
-            className={folderPath.length === 0 ? "text-lg font-semibold" : "text-neutral-500 hover:text-neutral-300"}
+        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2 text-sm">
+            <button
+              onClick={() => goToBreadcrumb(-1)}
+              className={folderPath.length === 0 ? "text-lg font-semibold" : "text-neutral-500 hover:text-neutral-300"}
+            >
+              자료실
+            </button>
+            {folderPath.map((folder, i) => (
+              <span key={folder.id} className="flex items-center gap-2">
+                <span className="text-neutral-600">/</span>
+                {i === folderPath.length - 1 ? (
+                  <NameEditor
+                    value={folder.name}
+                    onSave={(name) => handleRenameFolder(folder.id, name)}
+                    className="text-lg font-semibold"
+                  />
+                ) : (
+                  <button onClick={() => goToBreadcrumb(i)} className="text-neutral-500 hover:text-neutral-300">
+                    {folder.name}
+                  </button>
+                )}
+              </span>
+            ))}
+          </div>
+
+          <select
+            value={sortBy}
+            onChange={(e) => setSortBy(e.target.value as SortBy)}
+            className="rounded border border-neutral-800 bg-neutral-900 px-2 py-1 text-sm text-neutral-300"
           >
-            자료실
-          </button>
-          {folderPath.map((folder, i) => (
-            <span key={folder.id} className="flex items-center gap-2">
-              <span className="text-neutral-600">/</span>
-              {i === folderPath.length - 1 ? (
-                <NameEditor
-                  value={folder.name}
-                  onSave={(name) => handleRenameFolder(folder.id, name)}
-                  className="text-lg font-semibold"
-                />
-              ) : (
-                <button onClick={() => goToBreadcrumb(i)} className="text-neutral-500 hover:text-neutral-300">
-                  {folder.name}
-                </button>
-              )}
-            </span>
-          ))}
+            <option value="newest">최신순</option>
+            <option value="oldest">오래된순</option>
+            <option value="name">이름순</option>
+          </select>
         </div>
 
         <h2 className="mb-3 text-sm font-medium text-neutral-400">폴더</h2>
@@ -164,28 +365,19 @@ export default function Home() {
               />
             </div>
           )}
-          {subfolders.map((folder) => (
-            <div
+          {sortItems(subfolders, sortBy).map((folder) => (
+            <FolderCard
               key={folder.id}
-              className="group relative flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 hover:bg-neutral-900"
-            >
-              <button
-                onClick={() => handleDeleteFolder(folder.id, folder.name)}
-                className="absolute right-2 top-2 hidden h-5 w-5 items-center justify-center rounded text-neutral-500 hover:bg-neutral-800 hover:text-red-400 group-hover:flex"
-                aria-label="폴더 삭제"
-                title="폴더 삭제"
-              >
-                ×
-              </button>
-              <button onClick={() => openFolder(folder)} className="text-3xl">
-                📁
-              </button>
-              <NameEditor
-                value={folder.name}
-                onSave={(name) => handleRenameFolder(folder.id, name)}
-                className="text-sm text-neutral-200"
-              />
-            </div>
+              folder={folder}
+              menuOpen={menu.isOpen(folder.id)}
+              onMenuOpenChange={(open) => menu.toggle(folder.id, open)}
+              onOpen={() => openFolder(folder)}
+              onSaveName={(name) => handleRenameFolder(folder.id, name)}
+              onMove={() => setMoveTarget({ type: "folder", id: folder.id, name: folder.name })}
+              onDelete={() => handleDeleteFolder(folder.id, folder.name)}
+              renaming={renamingId === folder.id}
+              onRenamingChange={(v) => setRenamingId(v ? folder.id : null)}
+            />
           ))}
           {subfolders.length === 0 && !creatingFolder && (
             <p className="col-span-full text-sm text-neutral-600">하위 폴더가 없어요.</p>
@@ -194,29 +386,19 @@ export default function Home() {
 
         <h2 className="mb-3 text-sm font-medium text-neutral-400">문서</h2>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
-          {documents.map((doc) => (
-            <div
+          {sortItems(documents, sortBy).map((doc) => (
+            <DocumentCard
               key={doc.id}
-              className="group relative flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 hover:bg-neutral-900"
-            >
-              <button
-                onClick={() => handleDeleteDocument(doc.id, doc.name)}
-                className="absolute right-2 top-2 hidden h-5 w-5 items-center justify-center rounded text-neutral-500 hover:bg-neutral-800 hover:text-red-400 group-hover:flex"
-                aria-label="문서 삭제"
-                title="문서 삭제"
-              >
-                ×
-              </button>
-              <Link href={`/library/${doc.id}`} className="text-3xl">
-                📄
-              </Link>
-              <NameEditor
-                value={doc.name}
-                onSave={(name) => handleRenameDocument(doc.id, name)}
-                className="text-center text-sm text-neutral-200"
-              />
-              <p className="text-center text-xs text-neutral-600">{statusLabel(doc)}</p>
-            </div>
+              doc={doc}
+              menuOpen={menu.isOpen(doc.id)}
+              onMenuOpenChange={(open) => menu.toggle(doc.id, open)}
+              onSaveName={(name) => handleRenameDocument(doc.id, name)}
+              onMove={() => setMoveTarget({ type: "document", id: doc.id, name: doc.name })}
+              onDelete={() => handleDeleteDocument(doc.id, doc.name)}
+              renaming={renamingId === doc.id}
+              onRenamingChange={(v) => setRenamingId(v ? doc.id : null)}
+              statusLabel={statusLabel(doc)}
+            />
           ))}
           {documents.length === 0 && <p className="col-span-full text-sm text-neutral-600">문서가 없어요.</p>}
         </div>
@@ -224,6 +406,15 @@ export default function Home() {
 
       {showUpload && (
         <UploadDialog folderId={currentFolderId} folderLabel={folderLabel} onClose={() => setShowUpload(false)} />
+      )}
+
+      {moveTarget && (
+        <FolderPicker
+          title={`"${moveTarget.name}" 이동`}
+          excludeSubtreeOf={moveTarget.type === "folder" ? moveTarget.id : undefined}
+          onSelect={handleMoveSelect}
+          onClose={() => setMoveTarget(null)}
+        />
       )}
     </div>
   );

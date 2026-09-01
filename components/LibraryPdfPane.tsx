@@ -51,6 +51,7 @@ function LazyPage({
 
   return (
     <div
+      data-page-number={pageNumber}
       ref={(el) => {
         elRef.current = el;
         registerRef(pageNumber, el);
@@ -75,16 +76,57 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
   const [scale, setScale] = useState(1.1);
   const [numPages, setNumPages] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const [currentPage, setCurrentPage] = useState(1);
   const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
+  const ratiosRef = useRef<Map<number, number>>(new Map());
+  const scrollContainerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!scrollTarget) return;
     pageRefs.current[scrollTarget.pageNumber]?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [scrollTarget]);
 
+  // Tracks which page is most visible in the scroll container to show a
+  // "N of total" indicator — a single shared observer over every page
+  // wrapper (already mounted once numPages is known), not a hook per page.
+  useEffect(() => {
+    if (!numPages) return;
+    const root = scrollContainerRef.current;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const pageNumber = Number((entry.target as HTMLElement).dataset.pageNumber);
+          if (!pageNumber) continue;
+          ratiosRef.current.set(pageNumber, entry.isIntersecting ? entry.intersectionRatio : 0);
+        }
+        let best = 1;
+        let bestRatio = 0;
+        for (const [pageNumber, ratio] of ratiosRef.current) {
+          if (ratio > bestRatio) {
+            bestRatio = ratio;
+            best = pageNumber;
+          }
+        }
+        if (bestRatio > 0) setCurrentPage(best);
+      },
+      { root, threshold: [0, 0.1, 0.25, 0.5, 0.75, 1] },
+    );
+    for (let i = 1; i <= numPages; i++) {
+      const el = pageRefs.current[i];
+      if (el) observer.observe(el);
+    }
+    return () => observer.disconnect();
+  }, [numPages]);
+
   return (
     <div className="flex h-full flex-col bg-neutral-950">
       <div className="flex shrink-0 items-center justify-center gap-3 border-b border-neutral-800 px-3 py-1.5 text-sm text-neutral-300">
+        {numPages && (
+          <span className="tabular-nums text-neutral-400">
+            {currentPage} of {numPages}
+          </span>
+        )}
+        <span className="text-neutral-700">|</span>
         <button
           onClick={() => setScale((s) => Math.max(0.5, Math.round((s - 0.1) * 10) / 10))}
           className="rounded px-2 py-0.5 hover:bg-neutral-800"
@@ -101,7 +143,7 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
           +
         </button>
       </div>
-      <div className="flex-1 overflow-auto">
+      <div ref={scrollContainerRef} className="flex-1 overflow-auto">
         <div className="flex flex-col items-center gap-4 p-4">
           {loadError ? (
             <p className="text-sm text-red-400">{loadError}</p>

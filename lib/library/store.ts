@@ -47,13 +47,36 @@ function folderMetaPath(id: string) {
   return path.join(FOLDERS_DIR, id, "meta.json");
 }
 
-export async function listFolders(parentId: string | null = null): Promise<Folder[]> {
+async function listAllFoldersRaw(): Promise<Folder[]> {
   await ensureDir(FOLDERS_DIR);
   const ids = await fs.readdir(FOLDERS_DIR).catch(() => []);
   const folders = await Promise.all(ids.map((id) => readJson<Folder>(folderMetaPath(id))));
-  return folders
-    .filter((f): f is Folder => f !== null && f.parentId === parentId)
-    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+  return folders.filter((f): f is Folder => f !== null);
+}
+
+export async function listFolders(parentId: string | null = null): Promise<Folder[]> {
+  const all = await listAllFoldersRaw();
+  return all.filter((f) => f.parentId === parentId).sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function listAllFolders(): Promise<Folder[]> {
+  const all = await listAllFoldersRaw();
+  return all.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function getFolder(id: string): Promise<Folder | null> {
+  return readJson<Folder>(folderMetaPath(id));
+}
+
+// Ancestor chain from root to the given folder (inclusive), for breadcrumbs.
+export async function getFolderPath(folderId: string): Promise<Folder[]> {
+  const chain: Folder[] = [];
+  let current = await getFolder(folderId);
+  while (current) {
+    chain.unshift(current);
+    current = current.parentId ? await getFolder(current.parentId) : null;
+  }
+  return chain;
 }
 
 export async function createFolder(name: string, parentId: string | null = null): Promise<Folder> {
@@ -66,6 +89,21 @@ export async function renameFolder(id: string, name: string): Promise<Folder> {
   const existing = await readJson<Folder>(folderMetaPath(id));
   if (!existing) throw new Error(`폴더를 찾을 수 없습니다: ${id}`);
   const updated: Folder = { ...existing, name };
+  await writeJson(folderMetaPath(id), updated);
+  return updated;
+}
+
+export async function moveFolder(id: string, parentId: string | null): Promise<Folder> {
+  const existing = await readJson<Folder>(folderMetaPath(id));
+  if (!existing) throw new Error(`폴더를 찾을 수 없습니다: ${id}`);
+  if (parentId !== null) {
+    if (parentId === id) throw new Error("폴더를 자기 자신 안으로 옮길 수 없습니다.");
+    const destinationAncestors = await getFolderPath(parentId);
+    if (destinationAncestors.some((f) => f.id === id)) {
+      throw new Error("폴더를 자기 자신의 하위 폴더로 옮길 수 없습니다.");
+    }
+  }
+  const updated: Folder = { ...existing, parentId };
   await writeJson(folderMetaPath(id), updated);
   return updated;
 }
@@ -187,6 +225,18 @@ export async function updateDocumentSummary(docId: string, summary: DocumentMeta
     const updated: DocumentMeta = { ...existing, summary };
     await writeJson(documentMetaPath(docId), updated);
     return updated;
+  });
+}
+
+// Clears prior sections/summary and flips status back to "translating" so
+// translateDocument(docId) can be re-run from scratch (full re-generate).
+export async function resetDocumentTranslation(docId: string): Promise<void> {
+  return withDocLock(docId, async () => {
+    const existing = await getDocumentMeta(docId);
+    if (!existing) throw new Error(`문서를 찾을 수 없습니다: ${docId}`);
+    const updated: DocumentMeta = { ...existing, status: "translating", error: undefined, summary: undefined };
+    await writeJson(documentMetaPath(docId), updated);
+    await writeJson(documentSectionsPath(docId), []);
   });
 }
 

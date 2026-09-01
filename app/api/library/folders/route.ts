@@ -1,8 +1,12 @@
 import { NextResponse } from "next/server";
-import { createFolder, listFolders } from "@/lib/library/store";
+import { createFolder, listAllFolders, listFolders } from "@/lib/library/store";
 
 export async function GET(request: Request) {
   const { searchParams } = new URL(request.url);
+  if (searchParams.get("all") === "true") {
+    const folders = await listAllFolders();
+    return NextResponse.json({ folders });
+  }
   const parentId = searchParams.get("parentId");
   const folders = await listFolders(parentId);
   return NextResponse.json({ folders });
