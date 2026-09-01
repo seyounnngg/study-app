@@ -1,3 +1,4 @@
+import { completeWithGemini } from "@/lib/ai/gemini";
 import { completeWithOpenAI } from "@/lib/ai/openai";
 import { completeWithOllama } from "@/lib/ai/ollama";
 import { runCompare, runWithFallback } from "@/lib/ai/orchestrate";
@@ -11,6 +12,10 @@ export type TaskOutcome =
 async function dispatch(prompt: string, mode: AiMode): Promise<TaskOutcome> {
   if (mode === "compare") {
     return { mode: "compare", result: await runCompare(prompt) };
+  }
+  if (mode === "gemini") {
+    const result = await completeWithGemini(prompt);
+    return { mode: "single", result: { ...result, fellBack: false } };
   }
   if (mode === "openai") {
     const result = await completeWithOpenAI(prompt);

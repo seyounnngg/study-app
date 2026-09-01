@@ -1,13 +1,13 @@
-export type AiProvider = "openai" | "ollama";
+export type AiProvider = "gemini" | "openai" | "ollama";
 
-export type AiMode = "auto" | "openai" | "ollama" | "compare";
+export type AiMode = "auto" | "gemini" | "openai" | "ollama" | "compare";
 
 export interface AiResult {
   provider: AiProvider;
   model: string;
   text: string;
   durationMs: number;
-  /** OpenAI's finish_reason (e.g. "stop" | "length"); undefined for Ollama. */
+  /** Normalized finish reason, lowercased (e.g. "stop" | "length" | "max_tokens"); undefined for Ollama. */
   finishReason?: string;
 }
 
