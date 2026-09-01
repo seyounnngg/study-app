@@ -1,0 +1,205 @@
+import { randomUUID } from "node:crypto";
+import path from "node:path";
+import fs from "node:fs/promises";
+import { config } from "@/lib/config";
+import { extractPages } from "@/lib/pdf/extractPages";
+import type { DocumentDetail, DocumentMeta, DocumentStatus, Folder, Section } from "@/lib/library/types";
+
+const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), config.dataDir);
+const FOLDERS_DIR = path.join(ROOT, "folders");
+const DOCUMENTS_DIR = path.join(ROOT, "documents");
+
+async function ensureDir(dir: string) {
+  await fs.mkdir(dir, { recursive: true });
+}
+
+async function readJson<T>(filePath: string): Promise<T | null> {
+  try {
+    const raw = await fs.readFile(filePath, "utf-8");
+    return JSON.parse(raw) as T;
+  } catch (err) {
+    if ((err as NodeJS.ErrnoException).code === "ENOENT") return null;
+    throw err;
+  }
+}
+
+async function writeJson(filePath: string, data: unknown) {
+  await ensureDir(path.dirname(filePath));
+  await fs.writeFile(filePath, JSON.stringify(data, null, 2), "utf-8");
+}
+
+// ---- per-document write serialization (see plan: concurrent chunk-append +
+// explain-persist can race on the same sections.json) ----
+const locks = new Map<string, Promise<unknown>>();
+function withDocLock<T>(docId: string, fn: () => Promise<T>): Promise<T> {
+  const prev = locks.get(docId) ?? Promise.resolve();
+  const next = prev.then(fn, fn);
+  locks.set(
+    docId,
+    next.catch(() => undefined),
+  );
+  return next;
+}
+
+// ---- folders ----
+
+function folderMetaPath(id: string) {
+  return path.join(FOLDERS_DIR, id, "meta.json");
+}
+
+export async function listFolders(parentId: string | null = null): Promise<Folder[]> {
+  await ensureDir(FOLDERS_DIR);
+  const ids = await fs.readdir(FOLDERS_DIR).catch(() => []);
+  const folders = await Promise.all(ids.map((id) => readJson<Folder>(folderMetaPath(id))));
+  return folders
+    .filter((f): f is Folder => f !== null && f.parentId === parentId)
+    .sort((a, b) => a.createdAt.localeCompare(b.createdAt));
+}
+
+export async function createFolder(name: string, parentId: string | null = null): Promise<Folder> {
+  const folder: Folder = { id: randomUUID(), name, parentId, createdAt: new Date().toISOString() };
+  await writeJson(folderMetaPath(folder.id), folder);
+  return folder;
+}
+
+export async function renameFolder(id: string, name: string): Promise<Folder> {
+  const existing = await readJson<Folder>(folderMetaPath(id));
+  if (!existing) throw new Error(`폴더를 찾을 수 없습니다: ${id}`);
+  const updated: Folder = { ...existing, name };
+  await writeJson(folderMetaPath(id), updated);
+  return updated;
+}
+
+// ---- documents ----
+
+function documentDir(id: string) {
+  return path.join(DOCUMENTS_DIR, id);
+}
+function documentMetaPath(id: string) {
+  return path.join(documentDir(id), "meta.json");
+}
+function documentSourcePath(id: string) {
+  return path.join(documentDir(id), "source.pdf");
+}
+function documentPagesPath(id: string) {
+  return path.join(documentDir(id), "pages.json");
+}
+function documentSectionsPath(id: string) {
+  return path.join(documentDir(id), "sections.json");
+}
+
+export async function listDocuments(folderId?: string | null): Promise<DocumentMeta[]> {
+  await ensureDir(DOCUMENTS_DIR);
+  const ids = await fs.readdir(DOCUMENTS_DIR).catch(() => []);
+  const metas = await Promise.all(ids.map((id) => readJson<DocumentMeta>(documentMetaPath(id))));
+  const all = metas.filter((m): m is DocumentMeta => m !== null);
+  const filtered = folderId === undefined ? all : all.filter((m) => m.folderId === folderId);
+  return filtered.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+}
+
+export async function getDocumentMeta(docId: string): Promise<DocumentMeta | null> {
+  return readJson<DocumentMeta>(documentMetaPath(docId));
+}
+
+export async function createDocument(params: {
+  name: string;
+  folderId: string | null;
+  originalFilename: string;
+  buffer: Buffer;
+}): Promise<DocumentMeta> {
+  const id = randomUUID();
+  const createdAt = new Date().toISOString();
+
+  const initialMeta: DocumentMeta = {
+    id,
+    name: params.name,
+    folderId: params.folderId,
+    originalFilename: params.originalFilename,
+    pageCount: 0,
+    status: "extracting",
+    createdAt,
+  };
+  await writeJson(documentMetaPath(id), initialMeta);
+  await fs.writeFile(documentSourcePath(id), params.buffer);
+
+  const { pages, pageCount } = await extractPages(params.buffer);
+  await writeJson(documentPagesPath(id), pages);
+
+  const meta: DocumentMeta = { ...initialMeta, pageCount, status: "translating" };
+  await writeJson(documentMetaPath(id), meta);
+  return meta;
+}
+
+export async function getDocumentPages(docId: string): Promise<DocumentDetail["pages"]> {
+  return (await readJson<DocumentDetail["pages"]>(documentPagesPath(docId))) ?? [];
+}
+
+export async function getDocument(docId: string): Promise<DocumentDetail | null> {
+  const meta = await getDocumentMeta(docId);
+  if (!meta) return null;
+  const pages = (await readJson<DocumentDetail["pages"]>(documentPagesPath(docId))) ?? [];
+  const sections = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
+  const translatedPageCount = new Set(sections.flatMap((s) => s.pages)).size;
+  return { meta, pages, sections, translatedPageCount };
+}
+
+export async function renameDocument(docId: string, name: string): Promise<DocumentMeta> {
+  const existing = await getDocumentMeta(docId);
+  if (!existing) throw new Error(`문서를 찾을 수 없습니다: ${docId}`);
+  const updated: DocumentMeta = { ...existing, name };
+  await writeJson(documentMetaPath(docId), updated);
+  return updated;
+}
+
+export async function moveDocument(docId: string, folderId: string | null): Promise<DocumentMeta> {
+  const existing = await getDocumentMeta(docId);
+  if (!existing) throw new Error(`문서를 찾을 수 없습니다: ${docId}`);
+  const updated: DocumentMeta = { ...existing, folderId };
+  await writeJson(documentMetaPath(docId), updated);
+  return updated;
+}
+
+export async function updateDocumentStatus(docId: string, status: DocumentStatus, error?: string): Promise<void> {
+  return withDocLock(docId, async () => {
+    const existing = await getDocumentMeta(docId);
+    if (!existing) return;
+    const updated: DocumentMeta = { ...existing, status, error };
+    await writeJson(documentMetaPath(docId), updated);
+  });
+}
+
+export async function updateDocumentSummary(docId: string, summary: DocumentMeta["summary"]): Promise<DocumentMeta> {
+  return withDocLock(docId, async () => {
+    const existing = await getDocumentMeta(docId);
+    if (!existing) throw new Error(`문서를 찾을 수 없습니다: ${docId}`);
+    const updated: DocumentMeta = { ...existing, summary };
+    await writeJson(documentMetaPath(docId), updated);
+    return updated;
+  });
+}
+
+export async function appendSections(docId: string, newSections: Section[]): Promise<void> {
+  return withDocLock(docId, async () => {
+    const current = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
+    await writeJson(documentSectionsPath(docId), [...current, ...newSections]);
+  });
+}
+
+export async function updateSectionExplain(
+  docId: string,
+  sectionId: string,
+  explain: Section["explain"],
+): Promise<Section> {
+  return withDocLock(docId, async () => {
+    const sections = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
+    const idx = sections.findIndex((s) => s.id === sectionId);
+    if (idx === -1) throw new Error(`섹션을 찾을 수 없습니다: ${sectionId}`);
+    sections[idx] = { ...sections[idx], explain };
+    await writeJson(documentSectionsPath(docId), sections);
+    return sections[idx];
+  });
+}
+
+export function getSourcePdfPath(docId: string): string {
+  return documentSourcePath(docId);
+}

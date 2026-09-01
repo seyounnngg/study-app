@@ -1,0 +1,61 @@
+import type { AiProvider } from "@/lib/ai/types";
+import type { ExtractedPage } from "@/lib/pdf/extractPages";
+
+export interface Folder {
+  id: string;
+  name: string;
+  parentId: string | null;
+  createdAt: string;
+}
+
+export type DocumentStatus = "extracting" | "translating" | "ready" | "error";
+
+export interface DocumentSummary {
+  text: string;
+  provider: AiProvider;
+  model: string;
+  durationMs: number;
+}
+
+export interface DocumentMeta {
+  id: string;
+  name: string;
+  folderId: string | null;
+  originalFilename: string;
+  pageCount: number;
+  status: DocumentStatus;
+  error?: string;
+  createdAt: string;
+  summary?: DocumentSummary;
+}
+
+export interface SectionTranslateMeta {
+  provider: AiProvider;
+  model: string;
+  durationMs: number;
+  fellBack: boolean;
+  fallbackReason?: string;
+}
+
+export interface SectionExplain {
+  text: string;
+  provider: AiProvider;
+  model: string;
+  durationMs: number;
+}
+
+export interface Section {
+  id: string;
+  pages: number[];
+  title?: string;
+  translatedText: string;
+  translateMeta: SectionTranslateMeta;
+  explain?: SectionExplain;
+}
+
+export interface DocumentDetail {
+  meta: DocumentMeta;
+  pages: ExtractedPage[];
+  sections: Section[];
+  translatedPageCount: number;
+}
