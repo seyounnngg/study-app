@@ -24,10 +24,12 @@ interface LibraryPdfPaneProps {
 function LazyPage({
   pageNumber,
   scale,
+  placeholderSize,
   registerRef,
 }: {
   pageNumber: number;
   scale: number;
+  placeholderSize: { width: number; height: number };
   registerRef: (pageNumber: number, el: HTMLDivElement | null) => void;
 }) {
   const [visible, setVisible] = useState(false);
@@ -67,17 +69,30 @@ function LazyPage({
           className="shadow-lg"
         />
       ) : (
-        <div style={{ width: 612 * scale, height: 792 * scale }} className="bg-neutral-900" />
+        <div
+          style={{ width: placeholderSize.width * scale, height: placeholderSize.height * scale }}
+          className="bg-neutral-900"
+        />
       )}
     </div>
   );
 }
+
+// US Letter portrait at 72dpi — only used for the very first frame before
+// the real page size (fetched from page 1) arrives.
+const FALLBACK_PAGE_SIZE = { width: 612, height: 792 };
 
 export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPaneProps) {
   const [scale, setScale] = useState(1.1);
   const [numPages, setNumPages] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  // Presentation-style PDFs are usually landscape, not portrait — sizing
+  // not-yet-rendered pages' placeholders off the real page 1 dimensions
+  // (instead of assuming Letter portrait) keeps scroll offsets accurate,
+  // since a wrong placeholder height shifts everything once real pages
+  // swap in and the document's total height changes.
+  const [pageSize, setPageSize] = useState<{ width: number; height: number }>(FALLBACK_PAGE_SIZE);
   const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const ratiosRef = useRef<Map<number, number>>(new Map());
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
@@ -151,7 +166,13 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
           ) : (
             <Document
               file={fileUrl}
-              onLoadSuccess={(pdf) => setNumPages(pdf.numPages)}
+              onLoadSuccess={(pdf) => {
+                setNumPages(pdf.numPages);
+                pdf.getPage(1).then((page) => {
+                  const viewport = page.getViewport({ scale: 1 });
+                  setPageSize({ width: viewport.width, height: viewport.height });
+                });
+              }}
               onLoadError={(err) => setLoadError(err.message)}
               loading={<p className="text-sm text-neutral-500">PDF 불러오는 중...</p>}
             >
@@ -161,6 +182,7 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
                     key={pageNumber}
                     pageNumber={pageNumber}
                     scale={scale}
+                    placeholderSize={pageSize}
                     registerRef={(n, el) => {
                       pageRefs.current[n] = el;
                     }}
