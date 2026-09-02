@@ -2,6 +2,7 @@
 
 import { Suspense, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import ProviderStatusBadge from "@/components/ProviderStatusBadge";
 import CreateMenu from "@/components/CreateMenu";
@@ -9,8 +10,11 @@ import UploadDialog from "@/components/UploadForm";
 import NameEditor from "@/components/NameEditor";
 import ItemMenu, { useOpenMenu } from "@/components/ItemMenu";
 import FolderPicker from "@/components/FolderPicker";
-import Thumbnail from "@/components/Thumbnail";
 import type { DocumentMeta, Folder } from "@/lib/library/types";
+
+// pdfjs-dist (via react-pdf) reads browser-only APIs (DOMMatrix) at import
+// time and crashes if evaluated during SSR — same fix as LibraryPdfPane.
+const Thumbnail = dynamic(() => import("@/components/Thumbnail"), { ssr: false });
 
 type SortBy = "newest" | "oldest" | "name";
 
