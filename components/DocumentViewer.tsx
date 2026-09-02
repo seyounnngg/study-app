@@ -18,6 +18,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
   const [scrollTarget, setScrollTarget] = useState<ScrollTarget | null>(null);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
+  const [pollNonce, setPollNonce] = useState(0);
   const nonceRef = useRef(0);
 
   const handleSummaryReady = useCallback((summary: DocumentSummary) => {
@@ -48,7 +49,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
       cancelled = true;
       if (timer) clearTimeout(timer);
     };
-  }, [docId]);
+  }, [docId, pollNonce]);
 
   function handleJumpToPage(pageNumber: number) {
     nonceRef.current += 1;
@@ -73,6 +74,17 @@ export default function DocumentViewer({ docId }: { docId: string }) {
     }).catch(() => {});
   }
 
+  function handleRetranslate() {
+    if (!detail) return;
+    if (!confirm("번역과 요약을 처음부터 다시 생성할까요? 지금까지의 결과는 사라져요.")) return;
+    setDetail((prev) =>
+      prev ? { ...prev, sections: [], meta: { ...prev.meta, status: "translating", summary: undefined } } : prev,
+    );
+    fetch(`/api/library/documents/${docId}/retranslate`, { method: "POST" })
+      .then(() => setPollNonce((n) => n + 1))
+      .catch(() => {});
+  }
+
   if (loadError) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-neutral-950 p-4 text-red-400">
@@ -92,7 +104,10 @@ export default function DocumentViewer({ docId }: { docId: string }) {
   return (
     <div className="flex h-screen flex-col overflow-hidden bg-neutral-950 text-neutral-100">
       <header className="flex shrink-0 items-center gap-3 border-b border-neutral-800 px-4 py-3">
-        <Link href="/" className="text-sm text-neutral-500 hover:text-neutral-300">
+        <Link
+          href={detail.meta.folderId ? `/?folderId=${detail.meta.folderId}` : "/"}
+          className="text-sm text-neutral-500 hover:text-neutral-300"
+        >
           ← 자료실
         </Link>
         {editingName ? (
@@ -109,6 +124,14 @@ export default function DocumentViewer({ docId }: { docId: string }) {
             {detail.meta.name}
           </h1>
         )}
+        <button
+          onClick={handleRetranslate}
+          disabled={detail.meta.status === "translating"}
+          className="ml-auto rounded border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-900 disabled:opacity-40"
+          title="번역과 요약을 처음부터 다시 생성합니다"
+        >
+          ↻ 전체 다시 생성
+        </button>
       </header>
 
       <SplitLayout
