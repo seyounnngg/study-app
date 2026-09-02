@@ -10,26 +10,37 @@ interface ConceptsPanelProps {
   generating: boolean;
   error: string | null;
   onGenerate: () => void;
+  onJumpToPage: (pageNumber: number) => void;
 }
 
-function PageBadges({ pages }: { pages: number[] }) {
+function PageBadges({ pages, onJumpToPage }: { pages: number[]; onJumpToPage: (n: number) => void }) {
   return (
     <span className="flex flex-wrap gap-1">
       {pages.map((n) => (
-        <span key={n} className="rounded bg-neutral-800 px-1.5 py-0.5 text-xs text-neutral-400">
+        <button
+          key={n}
+          onClick={() => onJumpToPage(n)}
+          className="rounded bg-neutral-800 px-1.5 py-0.5 text-xs text-neutral-300 hover:bg-neutral-700"
+        >
           p.{n}
-        </span>
+        </button>
       ))}
     </span>
   );
 }
 
-function ConceptCard({ concept }: { concept: ConceptsData["concepts"][number] }) {
+function ConceptCard({
+  concept,
+  onJumpToPage,
+}: {
+  concept: ConceptsData["concepts"][number];
+  onJumpToPage: (n: number) => void;
+}) {
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 p-4">
       <div className="flex items-center gap-2">
         <h3 className="text-sm font-medium text-neutral-100">{concept.title}</h3>
-        <PageBadges pages={concept.pages} />
+        <PageBadges pages={concept.pages} onJumpToPage={onJumpToPage} />
       </div>
 
       {concept.body && <p className="text-sm text-neutral-300">{concept.body}</p>}
@@ -62,7 +73,7 @@ function ConceptCard({ concept }: { concept: ConceptsData["concepts"][number] })
   );
 }
 
-export default function ConceptsPanel({ concepts, generating, error, onGenerate }: ConceptsPanelProps) {
+export default function ConceptsPanel({ concepts, generating, error, onGenerate, onJumpToPage }: ConceptsPanelProps) {
   const [localError, setLocalError] = useState<string | null>(null);
   const shownError = error ?? localError;
 
@@ -99,7 +110,7 @@ export default function ConceptsPanel({ concepts, generating, error, onGenerate 
       <div className="flex-1 space-y-4 overflow-auto p-4">
         {shownError && <p className="text-sm text-red-400">{shownError}</p>}
         {concepts.concepts.map((concept) => (
-          <ConceptCard key={concept.id} concept={concept} />
+          <ConceptCard key={concept.id} concept={concept} onJumpToPage={onJumpToPage} />
         ))}
         <p className="px-1 text-xs text-neutral-600">
           {concepts.meta.provider} · {concepts.meta.durationMs}ms
