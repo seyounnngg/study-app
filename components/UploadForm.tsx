@@ -39,32 +39,41 @@ export default function UploadDialog({ folderId, folderLabel, onClose }: UploadD
   }
 
   return (
-    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60" onClick={onClose}>
+    <div className="fixed inset-0 z-30 flex items-center justify-center bg-black/60 p-4" onClick={onClose}>
       <form
         onClick={(e) => e.stopPropagation()}
         onSubmit={handleSubmit}
-        className="flex w-full max-w-sm flex-col gap-4 rounded-xl border border-neutral-800 bg-neutral-900 p-6"
+        className="flex w-full max-w-sm flex-col gap-4 rounded-2xl border border-neutral-800 bg-neutral-900 p-6 shadow-xl shadow-black/40"
       >
-        <h2 className="text-sm font-medium text-neutral-200">PDF 업로드</h2>
-        <p className="text-xs text-neutral-500">업로드 위치: {folderLabel}</p>
+        <div>
+          <h2 className="text-sm font-medium text-neutral-200">PDF 업로드</h2>
+          <p className="mt-0.5 text-xs text-neutral-500">업로드 위치: {folderLabel}</p>
+        </div>
 
-        <input
-          type="file"
-          accept="application/pdf"
-          onChange={(e) => {
-            const f = e.target.files?.[0] ?? null;
-            setFile(f);
-            if (f && !name) setName(f.name.replace(/\.pdf$/i, ""));
-          }}
-          className="text-sm text-neutral-300 file:mr-3 file:rounded file:border-0 file:bg-neutral-800 file:px-3 file:py-1.5 file:text-neutral-200"
-        />
+        <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-neutral-700 bg-neutral-950/40 px-4 py-6 text-center transition-colors hover:border-neutral-600 hover:bg-neutral-900">
+          <span className="text-2xl" aria-hidden>
+            📄
+          </span>
+          <span className="max-w-full truncate text-sm text-neutral-300">{file ? file.name : "PDF 파일을 선택하세요"}</span>
+          <span className="text-xs text-neutral-600">최대 20MB</span>
+          <input
+            type="file"
+            accept="application/pdf"
+            onChange={(e) => {
+              const f = e.target.files?.[0] ?? null;
+              setFile(f);
+              if (f && !name) setName(f.name.replace(/\.pdf$/i, ""));
+            }}
+            className="hidden"
+          />
+        </label>
 
         <label className="flex flex-col gap-1 text-sm">
           <span className="text-neutral-500">문서 이름</span>
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1.5 text-neutral-200"
+            className="rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-neutral-200 outline-none focus:border-blue-600"
           />
         </label>
 
@@ -74,14 +83,14 @@ export default function UploadDialog({ folderId, folderLabel, onClose }: UploadD
           <button
             type="button"
             onClick={onClose}
-            className="rounded px-3 py-1.5 text-sm text-neutral-400 hover:bg-neutral-800"
+            className="rounded-lg px-3 py-1.5 text-sm text-neutral-400 transition-colors hover:bg-neutral-800"
           >
             취소
           </button>
           <button
             type="submit"
             disabled={!file || loading}
-            className="rounded bg-blue-600 px-4 py-1.5 text-sm text-white hover:bg-blue-500 disabled:opacity-40"
+            className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-medium text-white shadow-sm shadow-blue-950/40 transition-colors hover:bg-blue-500 disabled:opacity-40"
           >
             {loading ? "업로드 중..." : "업로드"}
           </button>

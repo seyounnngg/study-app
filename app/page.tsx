@@ -79,9 +79,9 @@ function FolderCard({
   return (
     <div
       {...longPress}
-      className="group relative flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 hover:bg-neutral-900"
+      className="group relative flex flex-col gap-2.5 rounded-2xl border border-neutral-800 bg-neutral-900/40 p-3 transition-colors hover:border-neutral-700 hover:bg-neutral-900"
     >
-      <div className="absolute right-1 top-1 opacity-0 group-hover:opacity-100">
+      <div className="absolute right-2 top-2 z-10 opacity-70 transition-opacity group-hover:opacity-100">
         <ItemMenu
           open={menuOpen}
           onOpenChange={onMenuOpenChange}
@@ -90,7 +90,10 @@ function FolderCard({
           onDelete={onDelete}
         />
       </div>
-      <button onClick={onOpen} className="text-3xl">
+      <button
+        onClick={onOpen}
+        className="flex aspect-video w-full items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/15 to-amber-500/5 text-4xl transition-colors group-hover:from-amber-500/25 group-hover:to-amber-500/10"
+      >
         📁
       </button>
       <NameEditor
@@ -98,9 +101,26 @@ function FolderCard({
         onSave={onSaveName}
         editing={renaming}
         onEditingChange={onRenamingChange}
-        className="text-sm text-neutral-200"
+        className="truncate text-sm font-medium text-neutral-200"
       />
     </div>
+  );
+}
+
+const STATUS_STYLE: Record<DocumentMeta["status"], { text: (doc: DocumentMeta) => string; className: string; pulse?: boolean }> = {
+  extracting: { text: () => "처리 중...", className: "bg-neutral-800 text-neutral-400", pulse: true },
+  translating: { text: () => "번역 중...", className: "bg-amber-500/10 text-amber-400", pulse: true },
+  error: { text: () => "오류", className: "bg-red-500/10 text-red-400" },
+  ready: { text: (doc) => `${doc.pageCount}페이지`, className: "bg-neutral-800/80 text-neutral-500" },
+};
+
+function StatusPill({ doc }: { doc: DocumentMeta }) {
+  const { text, className, pulse } = STATUS_STYLE[doc.status];
+  return (
+    <span className={`inline-flex w-fit items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium ${className}`}>
+      {pulse && <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-current" />}
+      {text(doc)}
+    </span>
   );
 }
 
@@ -113,7 +133,6 @@ function DocumentCard({
   onDelete,
   renaming,
   onRenamingChange,
-  statusLabel,
 }: {
   doc: DocumentMeta;
   menuOpen: boolean;
@@ -123,15 +142,14 @@ function DocumentCard({
   onDelete: () => void;
   renaming: boolean;
   onRenamingChange: (v: boolean) => void;
-  statusLabel: string;
 }) {
   const longPress = useLongPress(() => onMenuOpenChange(true));
   return (
     <div
       {...longPress}
-      className="group relative flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4 hover:bg-neutral-900"
+      className="group relative flex flex-col gap-2.5 rounded-2xl border border-neutral-800 bg-neutral-900/40 p-3 transition-colors hover:border-neutral-700 hover:bg-neutral-900"
     >
-      <div className="absolute right-1 top-1 opacity-0 group-hover:opacity-100">
+      <div className="absolute right-2 top-2 z-10 opacity-70 transition-opacity group-hover:opacity-100">
         <ItemMenu
           open={menuOpen}
           onOpenChange={onMenuOpenChange}
@@ -140,17 +158,23 @@ function DocumentCard({
           onDelete={onDelete}
         />
       </div>
-      <Link href={`/library/${doc.id}`} onClickCapture={longPress.onClickCapture}>
+      <Link
+        href={`/library/${doc.id}`}
+        onClickCapture={longPress.onClickCapture}
+        className="block overflow-hidden rounded-xl"
+      >
         <Thumbnail docId={doc.id} />
       </Link>
-      <NameEditor
-        value={doc.name}
-        onSave={onSaveName}
-        editing={renaming}
-        onEditingChange={onRenamingChange}
-        className="text-center text-sm text-neutral-200"
-      />
-      <p className="text-center text-xs text-neutral-600">{statusLabel}</p>
+      <div className="flex flex-col gap-1.5">
+        <NameEditor
+          value={doc.name}
+          onSave={onSaveName}
+          editing={renaming}
+          onEditingChange={onRenamingChange}
+          className="truncate text-sm font-medium text-neutral-200"
+        />
+        <StatusPill doc={doc} />
+      </div>
     </div>
   );
 }
@@ -295,46 +319,52 @@ function HomeContent() {
     }
   }
 
-  function statusLabel(doc: DocumentMeta) {
-    if (doc.status === "translating") return "번역 중...";
-    if (doc.status === "error") return "오류";
-    if (doc.status === "extracting") return "처리 중...";
-    return `${doc.pageCount}페이지`;
-  }
-
   const folderLabel =
     folderPath.length > 0 ? ["자료실", ...folderPath.map((f) => f.name)].join(" / ") : "자료실 (미지정)";
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100">
-      <header className="flex items-center justify-between border-b border-neutral-800 px-4 py-3">
+      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-neutral-800/80 bg-neutral-950/85 px-5 py-3 backdrop-blur">
         <div className="flex items-center gap-3">
-          <h1 className="text-lg font-semibold">공부앱</h1>
-          <ProviderStatusBadge />
+          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-white">
+            공
+          </div>
+          <h1 className="text-base font-semibold tracking-tight">공부앱</h1>
+          <div className="hidden h-4 w-px bg-neutral-800 sm:block" />
+          <div className="hidden sm:block">
+            <ProviderStatusBadge />
+          </div>
         </div>
         <CreateMenu onCreateFolder={() => setCreatingFolder(true)} onUpload={() => setShowUpload(true)} />
       </header>
 
-      <main className="mx-auto max-w-4xl p-6">
-        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-2 text-sm">
+      <main className="mx-auto max-w-4xl px-5 py-8">
+        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-1.5">
             <button
               onClick={() => goToBreadcrumb(-1)}
-              className={folderPath.length === 0 ? "text-lg font-semibold" : "text-neutral-500 hover:text-neutral-300"}
+              className={
+                folderPath.length === 0
+                  ? "text-xl font-semibold tracking-tight"
+                  : "rounded-md px-1.5 py-0.5 text-sm text-neutral-500 transition-colors hover:bg-neutral-900 hover:text-neutral-200"
+              }
             >
               자료실
             </button>
             {folderPath.map((folder, i) => (
-              <span key={folder.id} className="flex items-center gap-2">
-                <span className="text-neutral-600">/</span>
+              <span key={folder.id} className="flex items-center gap-1.5">
+                <span className="text-neutral-700">›</span>
                 {i === folderPath.length - 1 ? (
                   <NameEditor
                     value={folder.name}
                     onSave={(name) => handleRenameFolder(folder.id, name)}
-                    className="text-lg font-semibold"
+                    className="text-xl font-semibold tracking-tight"
                   />
                 ) : (
-                  <button onClick={() => goToBreadcrumb(i)} className="text-neutral-500 hover:text-neutral-300">
+                  <button
+                    onClick={() => goToBreadcrumb(i)}
+                    className="rounded-md px-1.5 py-0.5 text-sm text-neutral-500 transition-colors hover:bg-neutral-900 hover:text-neutral-200"
+                  >
                     {folder.name}
                   </button>
                 )}
@@ -342,22 +372,32 @@ function HomeContent() {
             ))}
           </div>
 
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortBy)}
-            className="rounded border border-neutral-800 bg-neutral-900 px-2 py-1 text-sm text-neutral-300"
-          >
-            <option value="newest">최신순</option>
-            <option value="oldest">오래된순</option>
-            <option value="name">이름순</option>
-          </select>
+          <div className="flex items-center gap-1.5 text-neutral-500">
+            <span aria-hidden className="text-sm">
+              ↕
+            </span>
+            <select
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortBy)}
+              className="rounded-lg border border-neutral-800 bg-neutral-900 px-2.5 py-1.5 text-sm text-neutral-300 outline-none transition-colors hover:border-neutral-700 focus:border-blue-600"
+            >
+              <option value="newest">최신순</option>
+              <option value="oldest">오래된순</option>
+              <option value="name">이름순</option>
+            </select>
+          </div>
         </div>
 
-        <h2 className="mb-3 text-sm font-medium text-neutral-400">폴더</h2>
-        <div className="mb-8 grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        <div className="mb-3 flex items-center gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">폴더</h2>
+          {subfolders.length > 0 && <span className="text-xs text-neutral-700">{subfolders.length}</span>}
+        </div>
+        <div className="mb-10 grid grid-cols-[repeat(auto-fill,12rem)] gap-4">
           {creatingFolder && (
-            <div className="flex flex-col items-center gap-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-4">
-              <span className="text-3xl">📁</span>
+            <div className="flex flex-col gap-2.5 rounded-2xl border border-neutral-800 bg-neutral-900/40 p-3">
+              <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/15 to-amber-500/5 text-4xl">
+                📁
+              </div>
               <input
                 autoFocus
                 value={newFolderName}
@@ -365,7 +405,7 @@ function HomeContent() {
                 onBlur={handleCreateFolder}
                 onKeyDown={(e) => e.key === "Enter" && handleCreateFolder()}
                 placeholder="폴더 이름"
-                className="w-full rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-center text-sm"
+                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-center text-sm outline-none focus:border-blue-600"
               />
             </div>
           )}
@@ -384,12 +424,18 @@ function HomeContent() {
             />
           ))}
           {subfolders.length === 0 && !creatingFolder && (
-            <p className="col-span-full text-sm text-neutral-600">하위 폴더가 없어요.</p>
+            <div className="col-span-full flex flex-col items-center gap-1.5 rounded-2xl border border-dashed border-neutral-800 py-8 text-neutral-600">
+              <span className="text-2xl opacity-60">📁</span>
+              <p className="text-sm">하위 폴더가 없어요</p>
+            </div>
           )}
         </div>
 
-        <h2 className="mb-3 text-sm font-medium text-neutral-400">문서</h2>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4">
+        <div className="mb-3 flex items-center gap-2">
+          <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">문서</h2>
+          {documents.length > 0 && <span className="text-xs text-neutral-700">{documents.length}</span>}
+        </div>
+        <div className="grid grid-cols-[repeat(auto-fill,12rem)] gap-4">
           {sortItems(documents, sortBy).map((doc) => (
             <DocumentCard
               key={doc.id}
@@ -401,10 +447,14 @@ function HomeContent() {
               onDelete={() => handleDeleteDocument(doc.id, doc.name)}
               renaming={renamingId === doc.id}
               onRenamingChange={(v) => setRenamingId(v ? doc.id : null)}
-              statusLabel={statusLabel(doc)}
             />
           ))}
-          {documents.length === 0 && <p className="col-span-full text-sm text-neutral-600">문서가 없어요.</p>}
+          {documents.length === 0 && (
+            <div className="col-span-full flex flex-col items-center gap-1.5 rounded-2xl border border-dashed border-neutral-800 py-8 text-neutral-600">
+              <span className="text-2xl opacity-60">📄</span>
+              <p className="text-sm">문서가 없어요</p>
+            </div>
+          )}
         </div>
       </main>
 

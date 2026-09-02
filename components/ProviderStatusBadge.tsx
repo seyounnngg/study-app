@@ -23,11 +23,15 @@ export default function ProviderStatusBadge() {
   }, []);
 
   if (!status) {
-    return <div className="text-sm text-neutral-500">provider 상태 확인 중...</div>;
+    return (
+      <div className="rounded-full border border-neutral-800/80 bg-neutral-900/40 px-3 py-1 text-xs text-neutral-500">
+        provider 상태 확인 중...
+      </div>
+    );
   }
 
   return (
-    <div className="flex gap-4 text-sm text-neutral-300">
+    <div className="flex items-center gap-3 rounded-full border border-neutral-800/80 bg-neutral-900/40 px-3 py-1 text-xs text-neutral-400">
       <span className="flex items-center gap-1.5" title={status.gemini.detail}>
         <Dot ok={status.gemini.ok} /> Gemini
       </span>
