@@ -93,9 +93,6 @@ function SectionCard({
       </div>
 
       <div className="rounded-lg border border-neutral-800 bg-neutral-900/60 p-3">
-        {section.translateMeta.fellBack && (
-          <p className="mb-2 text-xs text-amber-500">{section.translateMeta.fallbackReason}</p>
-        )}
         <Markdown>{section.translatedText}</Markdown>
         <p className="mt-1 text-xs text-neutral-600">
           {section.translateMeta.provider} · {section.translateMeta.durationMs}ms
