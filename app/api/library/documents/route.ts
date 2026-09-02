@@ -14,10 +14,16 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const formData = await request.formData().catch(() => null);
-  const file = formData?.get("file");
-  const nameField = formData?.get("name");
-  const folderIdField = formData?.get("folderId");
+  let formData: FormData;
+  try {
+    formData = await request.formData();
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    return NextResponse.json({ error: `업로드 요청을 읽는 중 오류가 발생했습니다: ${message}` }, { status: 400 });
+  }
+  const file = formData.get("file");
+  const nameField = formData.get("name");
+  const folderIdField = formData.get("folderId");
 
   if (!file || !(file instanceof File)) {
     return NextResponse.json({ error: "PDF 파일이 필요합니다." }, { status: 400 });
