@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { MoreIcon } from "@/components/icons";
 
 interface ItemMenuProps {
   onRename: () => void;
@@ -23,7 +24,7 @@ export default function ItemMenu({ onRename, onMove, onDelete, open, onOpenChang
         aria-label="더보기"
         title="더보기"
       >
-        ⋯
+        <MoreIcon className="h-4 w-4" />
       </button>
       {open && (
         <>
@@ -36,7 +37,7 @@ export default function ItemMenu({ onRename, onMove, onDelete, open, onOpenChang
           />
           <div
             onClick={(e) => e.stopPropagation()}
-            className="absolute right-0 z-20 mt-1.5 w-36 overflow-hidden rounded-xl border border-neutral-800 bg-neutral-900 text-left shadow-xl shadow-black/40"
+            className="absolute right-0 z-20 mt-1.5 w-36 overflow-hidden rounded-xl border border-white/[0.08] bg-neutral-900 text-left shadow-xl shadow-black/40"
           >
             <button
               onClick={() => {

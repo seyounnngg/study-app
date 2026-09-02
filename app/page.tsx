@@ -10,6 +10,7 @@ import UploadDialog from "@/components/UploadForm";
 import NameEditor from "@/components/NameEditor";
 import ItemMenu, { useOpenMenu } from "@/components/ItemMenu";
 import FolderPicker from "@/components/FolderPicker";
+import { FolderIcon, FileIcon, SortIcon, ChevronDownIcon, ChevronRightIcon } from "@/components/icons";
 import type { DocumentMeta, Folder } from "@/lib/library/types";
 
 // pdfjs-dist (via react-pdf) reads browser-only APIs (DOMMatrix) at import
@@ -79,7 +80,7 @@ function FolderCard({
   return (
     <div
       {...longPress}
-      className="group relative flex flex-col gap-2.5 rounded-2xl border border-neutral-800/80 bg-neutral-900/40 p-3 transition-all hover:-translate-y-0.5 hover:border-neutral-700 hover:bg-neutral-900 hover:shadow-lg hover:shadow-black/30"
+      className="group relative flex flex-col gap-2.5 rounded-2xl border border-white/[0.07] bg-neutral-900/40 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-all hover:-translate-y-0.5 hover:border-white/[0.14] hover:bg-neutral-900 hover:shadow-lg hover:shadow-black/30"
     >
       <div className="absolute right-2 top-2 z-10 opacity-70 transition-opacity group-hover:opacity-100">
         <ItemMenu
@@ -92,9 +93,9 @@ function FolderCard({
       </div>
       <button
         onClick={onOpen}
-        className="flex aspect-video w-full items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/15 to-amber-500/5 text-4xl transition-colors group-hover:from-amber-500/25 group-hover:to-amber-500/10"
+        className="flex aspect-video w-full items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/[0.14] to-amber-500/[0.03] transition-colors group-hover:from-amber-500/20 group-hover:to-amber-500/5"
       >
-        📁
+        <FolderIcon className="h-9 w-9 text-amber-400/90" />
       </button>
       <NameEditor
         value={folder.name}
@@ -147,7 +148,7 @@ function DocumentCard({
   return (
     <div
       {...longPress}
-      className="group relative flex flex-col gap-2.5 rounded-2xl border border-neutral-800/80 bg-neutral-900/40 p-3 transition-all hover:-translate-y-0.5 hover:border-neutral-700 hover:bg-neutral-900 hover:shadow-lg hover:shadow-black/30"
+      className="group relative flex flex-col gap-2.5 rounded-2xl border border-white/[0.07] bg-neutral-900/40 p-3 shadow-[inset_0_1px_0_rgba(255,255,255,0.04)] transition-all hover:-translate-y-0.5 hover:border-white/[0.14] hover:bg-neutral-900 hover:shadow-lg hover:shadow-black/30"
     >
       <div className="absolute right-2 top-2 z-10 opacity-70 transition-opacity group-hover:opacity-100">
         <ItemMenu
@@ -323,8 +324,8 @@ function HomeContent() {
     folderPath.length > 0 ? ["자료실", ...folderPath.map((f) => f.name)].join(" / ") : "자료실 (미지정)";
 
   return (
-    <div className="min-h-screen bg-neutral-950 text-neutral-100">
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.06] bg-neutral-950/85 px-5 py-3.5 backdrop-blur">
+    <div className="min-h-screen text-neutral-100">
+      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.06] bg-neutral-950/70 px-5 py-3.5 backdrop-blur-xl">
         <div className="flex items-center gap-3">
           <h1 className="text-[15px] font-semibold tracking-tight text-neutral-100">노트덱</h1>
           <div className="hidden h-4 w-px bg-white/10 sm:block" />
@@ -350,7 +351,7 @@ function HomeContent() {
             </button>
             {folderPath.map((folder, i) => (
               <span key={folder.id} className="flex items-center gap-1.5">
-                <span className="text-neutral-700">›</span>
+                <ChevronRightIcon className="h-3.5 w-3.5 text-neutral-700" />
                 {i === folderPath.length - 1 ? (
                   <NameEditor
                     value={folder.name}
@@ -369,19 +370,18 @@ function HomeContent() {
             ))}
           </div>
 
-          <div className="flex items-center gap-1.5 text-neutral-500">
-            <span aria-hidden className="text-sm">
-              ↕
-            </span>
+          <div className="relative flex items-center gap-1.5 text-neutral-500">
+            <SortIcon className="pointer-events-none absolute left-2.5 h-3.5 w-3.5" />
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortBy)}
-              className="rounded-lg border border-neutral-800 bg-neutral-900 px-2.5 py-1.5 text-sm text-neutral-300 outline-none transition-colors hover:border-neutral-700 focus:border-indigo-500"
+              className="appearance-none rounded-lg border border-white/[0.08] bg-neutral-900/70 py-1.5 pl-8 pr-7 text-sm text-neutral-300 outline-none transition-colors hover:border-white/[0.16] focus:border-indigo-500"
             >
               <option value="newest">최신순</option>
               <option value="oldest">오래된순</option>
               <option value="name">이름순</option>
             </select>
+            <ChevronDownIcon className="pointer-events-none absolute right-2 h-3.5 w-3.5" />
           </div>
         </div>
 
@@ -391,9 +391,9 @@ function HomeContent() {
         </div>
         <div className="mb-10 grid grid-cols-[repeat(auto-fill,12rem)] gap-4">
           {creatingFolder && (
-            <div className="flex flex-col gap-2.5 rounded-2xl border border-neutral-800 bg-neutral-900/40 p-3">
-              <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/15 to-amber-500/5 text-4xl">
-                📁
+            <div className="flex flex-col gap-2.5 rounded-2xl border border-white/[0.07] bg-neutral-900/40 p-3">
+              <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/[0.14] to-amber-500/[0.03]">
+                <FolderIcon className="h-9 w-9 text-amber-400/90" />
               </div>
               <input
                 autoFocus
@@ -402,7 +402,7 @@ function HomeContent() {
                 onBlur={handleCreateFolder}
                 onKeyDown={(e) => e.key === "Enter" && handleCreateFolder()}
                 placeholder="폴더 이름"
-                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-center text-sm outline-none focus:border-indigo-500"
+                className="w-full rounded-lg border border-white/[0.12] bg-neutral-950 px-2 py-1.5 text-center text-sm outline-none focus:border-indigo-500"
               />
             </div>
           )}
@@ -421,8 +421,8 @@ function HomeContent() {
             />
           ))}
           {subfolders.length === 0 && !creatingFolder && (
-            <div className="col-span-full flex flex-col items-center gap-1.5 rounded-2xl border border-dashed border-neutral-800 py-8 text-neutral-600">
-              <span className="text-2xl opacity-60">📁</span>
+            <div className="col-span-full flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/[0.08] py-8 text-neutral-600">
+              <FolderIcon className="h-6 w-6 opacity-50" />
               <p className="text-sm">하위 폴더가 없어요</p>
             </div>
           )}
@@ -447,8 +447,8 @@ function HomeContent() {
             />
           ))}
           {documents.length === 0 && (
-            <div className="col-span-full flex flex-col items-center gap-1.5 rounded-2xl border border-dashed border-neutral-800 py-8 text-neutral-600">
-              <span className="text-2xl opacity-60">📄</span>
+            <div className="col-span-full flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/[0.08] py-8 text-neutral-600">
+              <FileIcon className="h-6 w-6 opacity-50" />
               <p className="text-sm">문서가 없어요</p>
             </div>
           )}

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { FolderIcon, UploadIcon, PlusIcon } from "@/components/icons";
 
 interface CreateMenuProps {
   onCreateFolder?: () => void;
@@ -18,9 +19,9 @@ export default function CreateMenu({ onCreateFolder, onUpload }: CreateMenuProps
       >
         <span
           aria-hidden
-          className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 text-xs leading-none transition-transform group-hover:rotate-90"
+          className="flex h-4 w-4 items-center justify-center rounded-full bg-white/20 transition-transform group-hover:rotate-90"
         >
-          +
+          <PlusIcon className="h-2.5 w-2.5" />
         </span>
         새로 만들기
       </button>
@@ -36,8 +37,8 @@ export default function CreateMenu({ onCreateFolder, onUpload }: CreateMenuProps
                 }}
                 className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-sm text-neutral-200 transition-colors hover:bg-white/[0.06]"
               >
-                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10 text-base" aria-hidden>
-                  📁
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/10" aria-hidden>
+                  <FolderIcon className="h-4 w-4 text-amber-400" />
                 </span>
                 새 폴더
               </button>
@@ -49,8 +50,8 @@ export default function CreateMenu({ onCreateFolder, onUpload }: CreateMenuProps
               }}
               className="flex w-full items-center gap-3 rounded-xl px-2.5 py-2.5 text-left text-sm text-neutral-200 transition-colors hover:bg-white/[0.06]"
             >
-              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/10 text-base" aria-hidden>
-                📄
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-indigo-500/10" aria-hidden>
+                <UploadIcon className="h-4 w-4 text-indigo-400" />
               </span>
               PDF·문서 업로드
             </button>
