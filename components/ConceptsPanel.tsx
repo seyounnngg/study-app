@@ -2,11 +2,11 @@
 
 import { useState } from "react";
 import { SparkleIcon } from "@/components/icons";
-import type { Concept } from "@/lib/library/types";
+import type { ConceptsData } from "@/lib/library/types";
 
 interface ConceptsPanelProps {
   docId: string;
-  concepts: Concept[] | null;
+  concepts: ConceptsData | null;
   generating: boolean;
   error: string | null;
   onGenerate: () => void;
@@ -24,7 +24,7 @@ function PageBadges({ pages }: { pages: number[] }) {
   );
 }
 
-function ConceptCard({ concept }: { concept: Concept }) {
+function ConceptCard({ concept }: { concept: ConceptsData["concepts"][number] }) {
   return (
     <section className="flex flex-col gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 p-4">
       <div className="flex items-center gap-2">
@@ -86,7 +86,7 @@ export default function ConceptsPanel({ concepts, generating, error, onGenerate 
             setLocalError(null);
             onGenerate();
           }}
-          className="rounded-lg bg-gradient-to-b from-indigo-500 to-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] ring-1 ring-indigo-400/30 transition-all hover:from-indigo-400 hover:to-indigo-500"
+          className="rounded-lg bg-white px-4 py-2 text-sm font-medium text-neutral-900 shadow-sm transition-colors hover:bg-neutral-200"
         >
           개념 생성하기
         </button>
@@ -98,9 +98,12 @@ export default function ConceptsPanel({ concepts, generating, error, onGenerate 
     <div className="flex h-full flex-col bg-neutral-950">
       <div className="flex-1 space-y-4 overflow-auto p-4">
         {shownError && <p className="text-sm text-red-400">{shownError}</p>}
-        {concepts.map((concept) => (
+        {concepts.concepts.map((concept) => (
           <ConceptCard key={concept.id} concept={concept} />
         ))}
+        <p className="px-1 text-xs text-neutral-600">
+          {concepts.meta.provider} · {concepts.meta.durationMs}ms
+        </p>
       </div>
     </div>
   );

@@ -3,7 +3,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { config } from "@/lib/config";
 import { extractPages } from "@/lib/pdf/extractPages";
-import type { Concept, DocumentDetail, DocumentMeta, DocumentStatus, Folder, Section } from "@/lib/library/types";
+import type { ConceptsData, DocumentDetail, DocumentMeta, DocumentStatus, Folder, Section } from "@/lib/library/types";
 
 const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), config.dataDir);
 const FOLDERS_DIR = path.join(ROOT, "folders");
@@ -189,7 +189,7 @@ export async function getDocument(docId: string): Promise<DocumentDetail | null>
   const pages = (await readJson<DocumentDetail["pages"]>(documentPagesPath(docId))) ?? [];
   const sections = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
   const translatedPageCount = new Set(sections.flatMap((s) => s.pages)).size;
-  const concepts = await readJson<Concept[]>(documentConceptsPath(docId));
+  const concepts = await readJson<ConceptsData>(documentConceptsPath(docId));
   return { meta, pages, sections, translatedPageCount, concepts };
 }
 
@@ -255,14 +255,14 @@ export async function appendSections(docId: string, newSections: Section[]): Pro
   });
 }
 
-export async function getDocumentConcepts(docId: string): Promise<Concept[] | null> {
-  return readJson<Concept[]>(documentConceptsPath(docId));
+export async function getDocumentConcepts(docId: string): Promise<ConceptsData | null> {
+  return readJson<ConceptsData>(documentConceptsPath(docId));
 }
 
-export async function saveDocumentConcepts(docId: string, concepts: Concept[]): Promise<void> {
+export async function saveDocumentConcepts(docId: string, data: ConceptsData): Promise<void> {
   return withDocLock(docId, async () => {
     if (!(await getDocumentMeta(docId))) return;
-    await writeJson(documentConceptsPath(docId), concepts);
+    await writeJson(documentConceptsPath(docId), data);
   });
 }
 

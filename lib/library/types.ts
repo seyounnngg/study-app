@@ -63,10 +63,21 @@ export interface Concept {
   misconception?: string;
 }
 
+export interface ConceptsMeta {
+  provider: AiProvider;
+  model: string;
+  durationMs: number;
+}
+
+export interface ConceptsData {
+  concepts: Concept[];
+  meta: ConceptsMeta;
+}
+
 export interface DocumentDetail {
   meta: DocumentMeta;
   pages: ExtractedPage[];
   sections: Section[];
   translatedPageCount: number;
-  concepts: Concept[] | null;
+  concepts: ConceptsData | null;
 }
