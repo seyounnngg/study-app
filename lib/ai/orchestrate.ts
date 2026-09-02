@@ -2,6 +2,7 @@ import { completeWithGemini } from "@/lib/ai/gemini";
 import { completeWithOpenAI } from "@/lib/ai/openai";
 import { completeWithOllama } from "@/lib/ai/ollama";
 import {
+  type AiImage,
   type AiResult,
   type CompareResult,
   type FallbackResult,
@@ -17,23 +18,23 @@ function fallbackReasonFor(provider: string, err: unknown): string {
 
 // Gemini free tier first (no cost), OpenAI as a paid safety net, local
 // Ollama as the last resort if both hosted providers are unreachable.
-export async function runWithFallback(prompt: string): Promise<FallbackResult> {
+export async function runWithFallback(prompt: string, image?: AiImage): Promise<FallbackResult> {
   try {
-    const result = await completeWithGemini(prompt);
+    const result = await completeWithGemini(prompt, image);
     return { ...result, fellBack: false };
   } catch (geminiErr) {
     const geminiMessage = geminiErr instanceof Error ? geminiErr.message : String(geminiErr);
     const geminiReason = fallbackReasonFor("Gemini", geminiErr);
 
     try {
-      const result = await completeWithOpenAI(prompt);
+      const result = await completeWithOpenAI(prompt, image);
       return { ...result, fellBack: true, fallbackReason: `${geminiReason} OpenAI로 전환했습니다.` };
     } catch (openaiErr) {
       const openaiMessage = openaiErr instanceof Error ? openaiErr.message : String(openaiErr);
       const openaiReason = fallbackReasonFor("OpenAI", openaiErr);
 
       try {
-        const result = await completeWithOllama(prompt);
+        const result = await completeWithOllama(prompt, image);
         return {
           ...result,
           fellBack: true,

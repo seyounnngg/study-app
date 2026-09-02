@@ -1,7 +1,9 @@
 import { config } from "@/lib/config";
-import { type AiResult, ProviderUnavailableError } from "@/lib/ai/types";
+import { type AiImage, type AiResult, ProviderUnavailableError } from "@/lib/ai/types";
 
-export async function completeWithOllama(prompt: string): Promise<AiResult> {
+// Only takes effect if OLLAMA_MODEL is a vision-capable model (e.g. llava);
+// a text-only model will typically just ignore the images field.
+export async function completeWithOllama(prompt: string, image?: AiImage): Promise<AiResult> {
   const start = Date.now();
 
   let response: Response;
@@ -11,7 +13,7 @@ export async function completeWithOllama(prompt: string): Promise<AiResult> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         model: config.ollamaModel,
-        messages: [{ role: "user", content: prompt }],
+        messages: [{ role: "user", content: prompt, ...(image ? { images: [image.data] } : {}) }],
         stream: false,
       }),
     });

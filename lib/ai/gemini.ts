@@ -1,5 +1,5 @@
 import { config } from "@/lib/config";
-import { type AiResult, ProviderAuthError, ProviderUnavailableError } from "@/lib/ai/types";
+import { type AiImage, type AiResult, ProviderAuthError, ProviderUnavailableError } from "@/lib/ai/types";
 
 const MAX_RATE_LIMIT_RETRIES = 3;
 const DEFAULT_RETRY_DELAY_MS = 2000;
@@ -35,13 +35,15 @@ interface GeminiResponse {
   }>;
 }
 
-export async function completeWithGemini(prompt: string): Promise<AiResult> {
+export async function completeWithGemini(prompt: string, image?: AiImage): Promise<AiResult> {
   if (!config.geminiApiKey) {
     throw new ProviderAuthError("gemini", "GEMINI_API_KEY가 설정되지 않았습니다.");
   }
 
   const start = Date.now();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.geminiModel}:generateContent`;
+  const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }];
+  if (image) parts.push({ inlineData: { mimeType: image.mimeType, data: image.data } });
 
   for (let attempt = 0; attempt <= MAX_RATE_LIMIT_RETRIES; attempt++) {
     let response: Response;
@@ -49,7 +51,7 @@ export async function completeWithGemini(prompt: string): Promise<AiResult> {
       response = await fetch(url, {
         method: "POST",
         headers: { "Content-Type": "application/json", "X-goog-api-key": config.geminiApiKey },
-        body: JSON.stringify({ contents: [{ parts: [{ text: prompt }] }] }),
+        body: JSON.stringify({ contents: [{ parts }] }),
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);

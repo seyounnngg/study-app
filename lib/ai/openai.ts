@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { config } from "@/lib/config";
-import { type AiResult, ProviderAuthError, ProviderUnavailableError } from "@/lib/ai/types";
+import { type AiImage, type AiResult, ProviderAuthError, ProviderUnavailableError } from "@/lib/ai/types";
 
 const MAX_RATE_LIMIT_RETRIES = 3;
 
@@ -28,7 +28,7 @@ function parseRetryDelayMs(err: unknown): number {
   return 2000;
 }
 
-export async function completeWithOpenAI(prompt: string): Promise<AiResult> {
+export async function completeWithOpenAI(prompt: string, image?: AiImage): Promise<AiResult> {
   if (!config.openaiApiKey) {
     throw new ProviderAuthError("openai", "OPENAI_API_KEY가 설정되지 않았습니다.");
   }
@@ -39,12 +39,18 @@ export async function completeWithOpenAI(prompt: string): Promise<AiResult> {
   });
 
   const start = Date.now();
+  const content = image
+    ? [
+        { type: "text" as const, text: prompt },
+        { type: "image_url" as const, image_url: { url: `data:${image.mimeType};base64,${image.data}` } },
+      ]
+    : prompt;
 
   for (let attempt = 0; attempt <= MAX_RATE_LIMIT_RETRIES; attempt++) {
     try {
       const response = await client.chat.completions.create({
         model: config.openaiModel,
-        messages: [{ role: "user", content: prompt }],
+        messages: [{ role: "user", content }],
       });
 
       const choice = response.choices[0];

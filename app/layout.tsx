@@ -13,7 +13,7 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "공부앱",
+  title: "노트덱",
   description: "PDF 번역 · 쉬운 설명",
 };
 
