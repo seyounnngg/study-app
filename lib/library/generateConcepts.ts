@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { conceptsPrompt } from "@/lib/ai/prompts";
 import { getDocument, saveDocumentConcepts } from "@/lib/library/store";
-import type { Concept } from "@/lib/library/types";
+import type { Concept, ConceptsData } from "@/lib/library/types";
 
 type ParsedConcept = Omit<Concept, "id">;
 
@@ -72,7 +72,7 @@ export function parseConceptsResponse(raw: string): ParsedConcept[] | null {
   return concepts;
 }
 
-export async function generateConcepts(docId: string): Promise<Concept[]> {
+export async function generateConcepts(docId: string): Promise<ConceptsData> {
   const document = await getDocument(docId);
   if (!document) throw new Error(`문서를 찾을 수 없습니다: ${docId}`);
   if (document.sections.length === 0) throw new Error("아직 번역된 내용이 없습니다.");
@@ -87,6 +87,10 @@ export async function generateConcepts(docId: string): Promise<Concept[]> {
   if (!parsed) throw new Error("개념을 생성하지 못했습니다. 잠시 후 다시 시도해주세요.");
 
   const concepts: Concept[] = parsed.map((c) => ({ id: randomUUID(), ...c }));
-  await saveDocumentConcepts(docId, concepts);
-  return concepts;
+  const data: ConceptsData = {
+    concepts,
+    meta: { provider: result.provider, model: result.model, durationMs: result.durationMs },
+  };
+  await saveDocumentConcepts(docId, data);
+  return data;
 }

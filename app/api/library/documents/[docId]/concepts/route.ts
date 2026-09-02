@@ -18,13 +18,13 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
   if (!force) {
     const cached = await getDocumentConcepts(docId);
     if (cached) {
-      return NextResponse.json({ concepts: cached });
+      return NextResponse.json(cached);
     }
   }
 
   try {
-    const concepts = await generateConcepts(docId);
-    return NextResponse.json({ concepts });
+    const data = await generateConcepts(docId);
+    return NextResponse.json(data);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 502 });

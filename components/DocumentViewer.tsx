@@ -154,7 +154,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
       .then(async (res) => {
         const data = await res.json();
         if (!res.ok) throw new Error(data.error ?? "개념 생성에 실패했습니다.");
-        setDetail((prev) => (prev ? { ...prev, concepts: data.concepts } : prev));
+        setDetail((prev) => (prev ? { ...prev, concepts: data } : prev));
       })
       .catch((err) => setConceptsError(err instanceof Error ? err.message : String(err)))
       .finally(() => setGeneratingConcepts(false));
