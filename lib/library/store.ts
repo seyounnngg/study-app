@@ -246,6 +246,10 @@ export async function resetDocumentTranslation(docId: string): Promise<void> {
 
 export async function appendSections(docId: string, newSections: Section[]): Promise<void> {
   return withDocLock(docId, async () => {
+    // The background translation job can still be mid-flight when a user
+    // deletes the document; without this guard, a write here would recreate
+    // an orphaned directory (meta.json/source.pdf gone, sections.json back).
+    if (!(await getDocumentMeta(docId))) return;
     const current = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
     await writeJson(documentSectionsPath(docId), [...current, ...newSections]);
   });
@@ -257,6 +261,7 @@ export async function getDocumentConcepts(docId: string): Promise<Concept[] | nu
 
 export async function saveDocumentConcepts(docId: string, concepts: Concept[]): Promise<void> {
   return withDocLock(docId, async () => {
+    if (!(await getDocumentMeta(docId))) return;
     await writeJson(documentConceptsPath(docId), concepts);
   });
 }
