@@ -276,6 +276,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                     generating={generatingConcepts}
                     error={conceptsError}
                     onGenerate={() => handleGenerateConcepts(false)}
+                    onJumpToPage={handleJumpToPage}
                   />
                 )}
                 {rightTab === "tutor" && (
