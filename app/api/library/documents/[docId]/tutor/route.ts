@@ -2,8 +2,10 @@ import { NextResponse } from "next/server";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { tutorPrompt, type TutorHistoryTurn } from "@/lib/ai/prompts";
 import { getDocument } from "@/lib/library/store";
+import type { AiImage } from "@/lib/ai/types";
 
 const MAX_CONTEXT_CHARS = 24000;
+const MAX_IMAGE_BASE64_CHARS = 8_000_000;
 
 export async function POST(request: Request, ctx: RouteContext<"/api/library/documents/[docId]/tutor">) {
   const { docId } = await ctx.params;
@@ -25,6 +27,19 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
       )
     : [];
 
+  let image: AiImage | undefined;
+  if (body?.image && typeof body.image === "object") {
+    const mimeType = typeof body.image.mimeType === "string" ? body.image.mimeType : "";
+    const data = typeof body.image.data === "string" ? body.image.data : "";
+    if (!mimeType.startsWith("image/") || !data) {
+      return NextResponse.json({ error: "이미지 형식이 올바르지 않습니다." }, { status: 400 });
+    }
+    if (data.length > MAX_IMAGE_BASE64_CHARS) {
+      return NextResponse.json({ error: "이미지 용량이 너무 큽니다." }, { status: 400 });
+    }
+    image = { mimeType, data };
+  }
+
   const document = await getDocument(docId);
   if (!document) {
     return NextResponse.json({ error: "문서를 찾을 수 없습니다." }, { status: 404 });
@@ -40,7 +55,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
       : fullContext;
 
   try {
-    const result = await runWithFallback(tutorPrompt({ context, quote, history, question }));
+    const result = await runWithFallback(tutorPrompt({ context, quote, history, question, hasImage: !!image }), image);
     return NextResponse.json({
       answer: result.text,
       provider: result.provider,

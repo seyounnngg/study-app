@@ -75,14 +75,16 @@ export function tutorPrompt(params: {
   quote?: string;
   history: TutorHistoryTurn[];
   question: string;
+  hasImage?: boolean;
 }): string {
-  const { context, quote, history, question } = params;
+  const { context, quote, history, question, hasImage } = params;
   const historyBlock = history.map((turn) => `${turn.role === "user" ? "학생" : "AI 튜터"}: ${turn.content}`).join("\n");
 
   return [
     "당신은 대학 강의자료를 바탕으로 학생의 질문에 답하는 AI 튜터입니다.",
     "먼저 아래 강의자료 내용을 최대한 활용해서 답변하세요. 강의자료에 없는 내용이거나 자료만으로는 충분히 답할 수 없는 질문이면 너가 알고 있는 일반 지식으로 답변해도 되지만, 그 경우 강의자료에는 없는 내용이라는 걸 답변에 짧게 알려주세요.",
     "친절하고 이해하기 쉽게 설명하고, 필요하면 예시를 들어주세요. 마크다운 서식(목록, **굵게** 등)을 적절히 활용하세요.",
+    ...(hasImage ? ["학생이 이미지를 함께 첨부했습니다 — 이미지 내용을 확인하고 질문에 반영해서 답변하세요."] : []),
     "",
     "--- 강의자료 전체 번역 ---",
     context || "(아직 번역된 내용이 없습니다)",

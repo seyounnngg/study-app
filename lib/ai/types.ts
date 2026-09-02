@@ -1,5 +1,11 @@
 export type AiProvider = "gemini" | "openai" | "ollama";
 
+export interface AiImage {
+  mimeType: string;
+  /** Base64-encoded image bytes, without the "data:...;base64," prefix. */
+  data: string;
+}
+
 export type AiMode = "auto" | "gemini" | "openai" | "ollama" | "compare";
 
 export interface AiResult {
