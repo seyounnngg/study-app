@@ -79,7 +79,7 @@ function FolderCard({
   return (
     <div
       {...longPress}
-      className="group relative flex flex-col gap-2.5 rounded-2xl border border-neutral-800 bg-neutral-900/40 p-3 transition-colors hover:border-neutral-700 hover:bg-neutral-900"
+      className="group relative flex flex-col gap-2.5 rounded-2xl border border-neutral-800/80 bg-neutral-900/40 p-3 transition-all hover:-translate-y-0.5 hover:border-neutral-700 hover:bg-neutral-900 hover:shadow-lg hover:shadow-black/30"
     >
       <div className="absolute right-2 top-2 z-10 opacity-70 transition-opacity group-hover:opacity-100">
         <ItemMenu
@@ -147,7 +147,7 @@ function DocumentCard({
   return (
     <div
       {...longPress}
-      className="group relative flex flex-col gap-2.5 rounded-2xl border border-neutral-800 bg-neutral-900/40 p-3 transition-colors hover:border-neutral-700 hover:bg-neutral-900"
+      className="group relative flex flex-col gap-2.5 rounded-2xl border border-neutral-800/80 bg-neutral-900/40 p-3 transition-all hover:-translate-y-0.5 hover:border-neutral-700 hover:bg-neutral-900 hover:shadow-lg hover:shadow-black/30"
     >
       <div className="absolute right-2 top-2 z-10 opacity-70 transition-opacity group-hover:opacity-100">
         <ItemMenu
@@ -324,13 +324,10 @@ function HomeContent() {
 
   return (
     <div className="min-h-screen bg-neutral-950 text-neutral-100">
-      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-neutral-800/80 bg-neutral-950/85 px-5 py-3 backdrop-blur">
+      <header className="sticky top-0 z-10 flex items-center justify-between border-b border-white/[0.06] bg-neutral-950/85 px-5 py-3.5 backdrop-blur">
         <div className="flex items-center gap-3">
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-gradient-to-br from-blue-500 to-indigo-600 text-sm font-bold text-white">
-            공
-          </div>
-          <h1 className="text-base font-semibold tracking-tight">공부앱</h1>
-          <div className="hidden h-4 w-px bg-neutral-800 sm:block" />
+          <h1 className="text-[15px] font-semibold tracking-tight text-neutral-100">노트덱</h1>
+          <div className="hidden h-4 w-px bg-white/10 sm:block" />
           <div className="hidden sm:block">
             <ProviderStatusBadge />
           </div>
@@ -379,7 +376,7 @@ function HomeContent() {
             <select
               value={sortBy}
               onChange={(e) => setSortBy(e.target.value as SortBy)}
-              className="rounded-lg border border-neutral-800 bg-neutral-900 px-2.5 py-1.5 text-sm text-neutral-300 outline-none transition-colors hover:border-neutral-700 focus:border-blue-600"
+              className="rounded-lg border border-neutral-800 bg-neutral-900 px-2.5 py-1.5 text-sm text-neutral-300 outline-none transition-colors hover:border-neutral-700 focus:border-indigo-500"
             >
               <option value="newest">최신순</option>
               <option value="oldest">오래된순</option>
@@ -405,7 +402,7 @@ function HomeContent() {
                 onBlur={handleCreateFolder}
                 onKeyDown={(e) => e.key === "Enter" && handleCreateFolder()}
                 placeholder="폴더 이름"
-                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-center text-sm outline-none focus:border-blue-600"
+                className="w-full rounded-lg border border-neutral-700 bg-neutral-950 px-2 py-1.5 text-center text-sm outline-none focus:border-indigo-500"
               />
             </div>
           )}

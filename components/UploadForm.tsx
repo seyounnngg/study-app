@@ -73,7 +73,7 @@ export default function UploadDialog({ folderId, folderLabel, onClose }: UploadD
           <input
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className="rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-neutral-200 outline-none focus:border-blue-600"
+            className="rounded-lg border border-neutral-700 bg-neutral-950 px-2.5 py-1.5 text-neutral-200 outline-none focus:border-indigo-500"
           />
         </label>
 
@@ -90,7 +90,7 @@ export default function UploadDialog({ folderId, folderLabel, onClose }: UploadD
           <button
             type="submit"
             disabled={!file || loading}
-            className="rounded-lg bg-blue-600 px-4 py-1.5 text-sm font-medium text-white shadow-sm shadow-blue-950/40 transition-colors hover:bg-blue-500 disabled:opacity-40"
+            className="rounded-lg bg-gradient-to-b from-indigo-500 to-indigo-600 px-4 py-1.5 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] ring-1 ring-indigo-400/30 transition-all hover:from-indigo-400 hover:to-indigo-500 disabled:opacity-40"
           >
             {loading ? "업로드 중..." : "업로드"}
           </button>
