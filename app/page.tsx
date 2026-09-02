@@ -333,7 +333,6 @@ function HomeContent() {
             <ProviderStatusBadge />
           </div>
         </div>
-        <CreateMenu onCreateFolder={() => setCreatingFolder(true)} onUpload={() => setShowUpload(true)} />
       </header>
 
       <main className="mx-auto max-w-4xl px-5 py-8">
@@ -390,6 +389,7 @@ function HomeContent() {
           {subfolders.length > 0 && <span className="text-xs text-neutral-700">{subfolders.length}</span>}
         </div>
         <div className="mb-10 grid grid-cols-[repeat(auto-fill,12rem)] gap-4">
+          <CreateMenu onCreateFolder={() => setCreatingFolder(true)} onUpload={() => setShowUpload(true)} />
           {creatingFolder && (
             <div className="flex flex-col gap-2.5 rounded-2xl border border-white/[0.07] bg-neutral-900/40 p-3">
               <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/[0.14] to-amber-500/[0.03]">
