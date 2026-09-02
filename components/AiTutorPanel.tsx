@@ -8,6 +8,8 @@ interface ChatMessage {
   role: "user" | "assistant";
   content: string;
   quote?: string;
+  provider?: string;
+  durationMs?: number;
 }
 
 interface AiTutorPanelProps {
@@ -58,7 +60,10 @@ export default function AiTutorPanel({ docId, quote, onClearQuote }: AiTutorPane
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "답변을 받지 못했습니다.");
-      setMessages((prev) => [...prev, { role: "assistant", content: data.answer }]);
+      setMessages((prev) => [
+        ...prev,
+        { role: "assistant", content: data.answer, provider: data.provider, durationMs: data.durationMs },
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -95,6 +100,11 @@ export default function AiTutorPanel({ docId, quote, onClearQuote }: AiTutorPane
                 >
                   {m.role === "assistant" ? <Markdown>{m.content}</Markdown> : m.content}
                 </div>
+                {m.role === "assistant" && m.provider && (
+                  <p className="px-1 text-xs text-neutral-600">
+                    {m.provider} · {m.durationMs}ms
+                  </p>
+                )}
               </div>
             </div>
           ))}

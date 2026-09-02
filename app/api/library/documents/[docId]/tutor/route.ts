@@ -41,7 +41,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
 
   try {
     const result = await runWithFallback(tutorPrompt({ context, quote, history, question }));
-    return NextResponse.json({ answer: result.text, provider: result.provider, model: result.model });
+    return NextResponse.json({
+      answer: result.text,
+      provider: result.provider,
+      model: result.model,
+      durationMs: result.durationMs,
+    });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 502 });
