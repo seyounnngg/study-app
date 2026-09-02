@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import Markdown from "@/components/Markdown";
-import { SparkleIcon, SendIcon, CloseIcon, QuoteReplyIcon, ImageIcon } from "@/components/icons";
+import { SparkleIcon, SendIcon, CloseIcon, ImageIcon } from "@/components/icons";
 
 interface Attachment {
   mimeType: string;
@@ -123,7 +123,9 @@ export default function AiTutorPanel({ docId, quote, onClearQuote }: AiTutorPane
               <div className={`max-w-[85%] ${m.role === "user" ? "items-end" : "items-start"} flex flex-col gap-1.5`}>
                 {m.quote && (
                   <div className="flex items-start gap-1.5 rounded-lg border border-white/[0.08] bg-neutral-900/70 px-2.5 py-1.5 text-xs text-neutral-400">
-                    <QuoteReplyIcon className="mt-0.5 h-3 w-3 shrink-0" />
+                    <span aria-hidden className="shrink-0 leading-4">
+                      ↳
+                    </span>
                     <span className="line-clamp-3">{m.quote}</span>
                   </div>
                 )}
@@ -167,7 +169,9 @@ export default function AiTutorPanel({ docId, quote, onClearQuote }: AiTutorPane
       <div className="shrink-0 border-t border-white/[0.06] p-3">
         {quote && (
           <div className="mb-2 flex items-start gap-2 rounded-xl border border-white/[0.08] bg-neutral-900/70 px-3 py-2 text-xs text-neutral-300">
-            <QuoteReplyIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-neutral-500" />
+            <span aria-hidden className="shrink-0 text-neutral-500 leading-4">
+              ↳
+            </span>
             <span className="line-clamp-3 flex-1">{quote}</span>
             <button onClick={onClearQuote} className="shrink-0 text-neutral-500 hover:text-neutral-200" aria-label="인용 지우기">
               <CloseIcon className="h-3.5 w-3.5" />

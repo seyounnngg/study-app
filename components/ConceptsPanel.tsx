@@ -1,0 +1,107 @@
+"use client";
+
+import { useState } from "react";
+import { SparkleIcon } from "@/components/icons";
+import type { Concept } from "@/lib/library/types";
+
+interface ConceptsPanelProps {
+  docId: string;
+  concepts: Concept[] | null;
+  generating: boolean;
+  error: string | null;
+  onGenerate: () => void;
+}
+
+function PageBadges({ pages }: { pages: number[] }) {
+  return (
+    <span className="flex flex-wrap gap-1">
+      {pages.map((n) => (
+        <span key={n} className="rounded bg-neutral-800 px-1.5 py-0.5 text-xs text-neutral-400">
+          p.{n}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+function ConceptCard({ concept }: { concept: Concept }) {
+  return (
+    <section className="flex flex-col gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 p-4">
+      <div className="flex items-center gap-2">
+        <h3 className="text-sm font-medium text-neutral-100">{concept.title}</h3>
+        <PageBadges pages={concept.pages} />
+      </div>
+
+      {concept.body && <p className="text-sm text-neutral-300">{concept.body}</p>}
+
+      {concept.keyPoints.length > 0 && (
+        <div>
+          <p className="mb-1 text-xs font-medium text-neutral-500">핵심 포인트</p>
+          <ul className="list-disc space-y-0.5 pl-4 text-sm text-neutral-300">
+            {concept.keyPoints.map((point, i) => (
+              <li key={i}>{point}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {concept.example && (
+        <div>
+          <p className="mb-1 text-xs font-medium text-neutral-500">예시</p>
+          <p className="text-sm text-neutral-300">{concept.example}</p>
+        </div>
+      )}
+
+      {concept.misconception && (
+        <div>
+          <p className="mb-1 text-xs font-medium text-neutral-500">자주 혼동되는 점</p>
+          <p className="text-sm text-neutral-300">{concept.misconception}</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+export default function ConceptsPanel({ concepts, generating, error, onGenerate }: ConceptsPanelProps) {
+  const [localError, setLocalError] = useState<string | null>(null);
+  const shownError = error ?? localError;
+
+  if (generating) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-2 p-4 text-center text-neutral-500">
+        <SparkleIcon className="h-6 w-6 animate-pulse text-neutral-500" />
+        <p className="text-sm">개념을 정리하는 중...</p>
+      </div>
+    );
+  }
+
+  if (!concepts) {
+    return (
+      <div className="flex h-full flex-col items-center justify-center gap-3 p-4 text-center">
+        <SparkleIcon className="h-6 w-6 text-neutral-500" />
+        <p className="text-sm text-neutral-500">문서 내용을 바탕으로 핵심 개념을 정리해드려요.</p>
+        {shownError && <p className="text-sm text-red-400">{shownError}</p>}
+        <button
+          onClick={() => {
+            setLocalError(null);
+            onGenerate();
+          }}
+          className="rounded-lg bg-gradient-to-b from-indigo-500 to-indigo-600 px-4 py-2 text-sm font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.15)] ring-1 ring-indigo-400/30 transition-all hover:from-indigo-400 hover:to-indigo-500"
+        >
+          개념 생성하기
+        </button>
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex h-full flex-col bg-neutral-950">
+      <div className="flex-1 space-y-4 overflow-auto p-4">
+        {shownError && <p className="text-sm text-red-400">{shownError}</p>}
+        {concepts.map((concept) => (
+          <ConceptCard key={concept.id} concept={concept} />
+        ))}
+      </div>
+    </div>
+  );
+}

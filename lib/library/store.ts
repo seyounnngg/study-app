@@ -3,7 +3,7 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { config } from "@/lib/config";
 import { extractPages } from "@/lib/pdf/extractPages";
-import type { DocumentDetail, DocumentMeta, DocumentStatus, Folder, Section } from "@/lib/library/types";
+import type { Concept, DocumentDetail, DocumentMeta, DocumentStatus, Folder, Section } from "@/lib/library/types";
 
 const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), config.dataDir);
 const FOLDERS_DIR = path.join(ROOT, "folders");
@@ -133,6 +133,9 @@ function documentPagesPath(id: string) {
 function documentSectionsPath(id: string) {
   return path.join(documentDir(id), "sections.json");
 }
+function documentConceptsPath(id: string) {
+  return path.join(documentDir(id), "concepts.json");
+}
 
 export async function listDocuments(folderId?: string | null): Promise<DocumentMeta[]> {
   await ensureDir(DOCUMENTS_DIR);
@@ -186,7 +189,8 @@ export async function getDocument(docId: string): Promise<DocumentDetail | null>
   const pages = (await readJson<DocumentDetail["pages"]>(documentPagesPath(docId))) ?? [];
   const sections = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
   const translatedPageCount = new Set(sections.flatMap((s) => s.pages)).size;
-  return { meta, pages, sections, translatedPageCount };
+  const concepts = await readJson<Concept[]>(documentConceptsPath(docId));
+  return { meta, pages, sections, translatedPageCount, concepts };
 }
 
 export async function renameDocument(docId: string, name: string): Promise<DocumentMeta> {
@@ -244,6 +248,24 @@ export async function appendSections(docId: string, newSections: Section[]): Pro
   return withDocLock(docId, async () => {
     const current = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
     await writeJson(documentSectionsPath(docId), [...current, ...newSections]);
+  });
+}
+
+export async function getDocumentConcepts(docId: string): Promise<Concept[] | null> {
+  return readJson<Concept[]>(documentConceptsPath(docId));
+}
+
+export async function saveDocumentConcepts(docId: string, concepts: Concept[]): Promise<void> {
+  return withDocLock(docId, async () => {
+    await writeJson(documentConceptsPath(docId), concepts);
+  });
+}
+
+// null (not `[]`) means "never generated" — distinguishes that from a
+// regenerate-in-progress or a genuinely empty result.
+export async function resetDocumentConcepts(docId: string): Promise<void> {
+  return withDocLock(docId, async () => {
+    await fs.rm(documentConceptsPath(docId), { force: true });
   });
 }
 

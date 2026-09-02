@@ -65,6 +65,42 @@ export function documentSummaryPrompt(fullTranslatedText: string): string {
   ].join("\n");
 }
 
+export interface ConceptSourceSection {
+  pages: number[];
+  title?: string;
+  translatedText: string;
+}
+
+export function conceptsPrompt(sections: ConceptSourceSection[]): string {
+  const body = sections
+    .map((s) => `--- PAGES ${s.pages.join(",")}${s.title ? ` : ${s.title}` : ""} ---\n${s.translatedText}`)
+    .join("\n\n");
+
+  return [
+    "다음은 대학 강의자료 PDF를 페이지 순서대로 한국어로 번역한 내용입니다 (구간마다 그 구간이 담당하는 페이지 번호가 표시되어 있습니다).",
+    "이 자료에서 학생이 꼭 알아야 할 핵심 개념들을 슬라이드/페이지 순서대로 뽑아내세요.",
+    "사소하거나 지나가는 언급은 제외하고, 시험에 나올 법한 진짜 핵심 개념만 선정하세요. 개념 개수는 자료 분량에 맞게 알아서 정하되, 너무 잘게 쪼개지 마세요.",
+    "각 개념의 PAGES는 그 개념이 실제로 등장하는 페이지 번호(위 구간 표시를 참고)를 쉼표로 구분해서 적으세요.",
+    "",
+    "각 개념마다 아래 형식을 그대로 사용하세요 (해당 없는 항목은 줄 자체를 생략해도 됩니다):",
+    "",
+    "===CONCEPT===",
+    "PAGES: <페이지 번호, 쉼표 구분>",
+    "TITLE: <개념 이름, 간결하게>",
+    "BODY: <이 개념이 무엇인지 설명하는 한 문단 (정의)>",
+    "POINTS:",
+    "- <핵심 포인트 1>",
+    "- <핵심 포인트 2>",
+    "EXAMPLE: <이해를 돕는 구체적인 예시 한 문단>",
+    "MISCONCEPTION: <학생들이 자주 혼동하거나 오해하는 점 한 문단>",
+    "",
+    "(개념마다 위 블록을 반복, 자료에 나오는 순서대로)",
+    "",
+    "--- 원문(번역) ---",
+    body,
+  ].join("\n");
+}
+
 export interface TutorHistoryTurn {
   role: "user" | "assistant";
   content: string;

@@ -53,9 +53,20 @@ export interface Section {
   explain?: SectionExplain;
 }
 
+export interface Concept {
+  id: string;
+  pages: number[];
+  title: string;
+  body: string;
+  keyPoints: string[];
+  example?: string;
+  misconception?: string;
+}
+
 export interface DocumentDetail {
   meta: DocumentMeta;
   pages: ExtractedPage[];
   sections: Section[];
   translatedPageCount: number;
+  concepts: Concept[] | null;
 }

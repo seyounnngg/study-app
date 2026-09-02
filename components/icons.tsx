@@ -106,13 +106,3 @@ export function ImageIcon({ className }: IconProps) {
     </svg>
   );
 }
-
-export function QuoteReplyIcon({ className }: IconProps) {
-  return (
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={base} strokeLinecap="round" strokeLinejoin="round" className={className}>
-      <path d="M9 6v3a4 4 0 0 1-4 4H4" />
-      <path d="M4 13l4-4" />
-      <path d="M4 13l4 4" />
-    </svg>
-  );
-}
