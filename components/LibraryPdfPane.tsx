@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
+import "react-pdf/dist/Page/TextLayer.css";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
 
@@ -62,7 +63,7 @@ function LazyPage({
           pageNumber={pageNumber}
           scale={scale}
           renderAnnotationLayer={false}
-          renderTextLayer={false}
+          renderTextLayer={true}
           className="shadow-lg"
         />
       ) : (

@@ -1,16 +1,57 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import SplitLayout from "@/components/SplitLayout";
 import SectionList from "@/components/SectionList";
+import AiTutorPanel from "@/components/AiTutorPanel";
+import { SparkleIcon } from "@/components/icons";
 import type { ScrollTarget } from "@/components/LibraryPdfPane";
 import type { DocumentDetail, DocumentSummary } from "@/lib/library/types";
 
 const LibraryPdfPane = dynamic(() => import("@/components/LibraryPdfPane"), { ssr: false });
 
 const POLL_INTERVAL_MS = 3000;
+
+type RightTab = "translate" | "tutor";
+
+interface SelectionQuote {
+  text: string;
+  x: number;
+  y: number;
+}
+
+// Lets the user drag-select text anywhere inside `containerRef` (both the
+// PDF pane and the translated-text pane) and surfaces a floating "AI 튜터에게
+// 묻기" trigger point near the selection. A plain click (no drag) naturally
+// collapses the selection, which is what hides the button again.
+function useSelectionQuote(containerRef: RefObject<HTMLDivElement | null>) {
+  const [selection, setSelection] = useState<SelectionQuote | null>(null);
+
+  useEffect(() => {
+    function handleMouseUp() {
+      const sel = window.getSelection();
+      const text = sel?.toString().trim() ?? "";
+      if (!sel || sel.rangeCount === 0 || !text) {
+        setSelection(null);
+        return;
+      }
+      const range = sel.getRangeAt(0);
+      const container = containerRef.current;
+      if (!container || !container.contains(range.commonAncestorContainer)) {
+        setSelection(null);
+        return;
+      }
+      const rect = range.getBoundingClientRect();
+      setSelection({ text, x: rect.left + rect.width / 2, y: rect.top });
+    }
+    document.addEventListener("mouseup", handleMouseUp);
+    return () => document.removeEventListener("mouseup", handleMouseUp);
+  }, [containerRef]);
+
+  return { selection, clear: () => setSelection(null) };
+}
 
 export default function DocumentViewer({ docId }: { docId: string }) {
   const [detail, setDetail] = useState<DocumentDetail | null>(null);
@@ -19,7 +60,11 @@ export default function DocumentViewer({ docId }: { docId: string }) {
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [pollNonce, setPollNonce] = useState(0);
+  const [rightTab, setRightTab] = useState<RightTab>("translate");
+  const [pendingQuote, setPendingQuote] = useState<string | null>(null);
   const nonceRef = useRef(0);
+  const selectableRef = useRef<HTMLDivElement>(null);
+  const { selection, clear: clearSelection } = useSelectionQuote(selectableRef);
 
   const handleSummaryReady = useCallback((summary: DocumentSummary) => {
     setDetail((prev) => (prev ? { ...prev, meta: { ...prev.meta, summary } } : prev));
@@ -54,6 +99,14 @@ export default function DocumentViewer({ docId }: { docId: string }) {
   function handleJumpToPage(pageNumber: number) {
     nonceRef.current += 1;
     setScrollTarget({ pageNumber, nonce: nonceRef.current });
+  }
+
+  function handleAskTutor() {
+    if (!selection) return;
+    setPendingQuote(selection.text);
+    setRightTab("tutor");
+    clearSelection();
+    window.getSelection()?.removeAllRanges();
   }
 
   function startRename() {
@@ -134,23 +187,64 @@ export default function DocumentViewer({ docId }: { docId: string }) {
         </button>
       </header>
 
-      <SplitLayout
-        left={<LibraryPdfPane fileUrl={`/api/library/documents/${docId}/file`} scrollTarget={scrollTarget} />}
-        right={
-          <SectionList
-            docId={docId}
-            pages={detail.pages}
-            sections={detail.sections}
-            status={detail.meta.status}
-            error={detail.meta.error}
-            pageCount={detail.meta.pageCount}
-            translatedPageCount={detail.translatedPageCount}
-            summary={detail.meta.summary}
-            onSummaryReady={handleSummaryReady}
-            onJumpToPage={handleJumpToPage}
-          />
-        }
-      />
+      <div ref={selectableRef} className="flex min-h-0 flex-1">
+        <SplitLayout
+          left={<LibraryPdfPane fileUrl={`/api/library/documents/${docId}/file`} scrollTarget={scrollTarget} />}
+          right={
+            <div className="flex h-full flex-col bg-neutral-950">
+              <div className="flex shrink-0 items-center gap-1 border-b border-white/[0.06] px-3 py-2">
+                <button
+                  onClick={() => setRightTab("translate")}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                    rightTab === "translate" ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:text-neutral-300"
+                  }`}
+                >
+                  설명
+                </button>
+                <button
+                  onClick={() => setRightTab("tutor")}
+                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                    rightTab === "tutor" ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:text-neutral-300"
+                  }`}
+                >
+                  <SparkleIcon className="h-3.5 w-3.5 text-indigo-400" />
+                  AI 튜터
+                </button>
+              </div>
+              <div className="min-h-0 flex-1">
+                {rightTab === "translate" ? (
+                  <SectionList
+                    docId={docId}
+                    pages={detail.pages}
+                    sections={detail.sections}
+                    status={detail.meta.status}
+                    error={detail.meta.error}
+                    pageCount={detail.meta.pageCount}
+                    translatedPageCount={detail.translatedPageCount}
+                    summary={detail.meta.summary}
+                    onSummaryReady={handleSummaryReady}
+                    onJumpToPage={handleJumpToPage}
+                  />
+                ) : (
+                  <AiTutorPanel docId={docId} quote={pendingQuote} onClearQuote={() => setPendingQuote(null)} />
+                )}
+              </div>
+            </div>
+          }
+        />
+      </div>
+
+      {selection && (
+        <button
+          onMouseDown={(e) => e.preventDefault()}
+          onClick={handleAskTutor}
+          style={{ left: selection.x, top: Math.max(selection.y - 44, 8) }}
+          className="fixed z-40 flex -translate-x-1/2 items-center gap-1.5 rounded-full border border-white/10 bg-neutral-900 px-3 py-1.5 text-xs font-medium text-neutral-100 shadow-xl shadow-black/50 transition-colors hover:bg-neutral-800"
+        >
+          <SparkleIcon className="h-3.5 w-3.5 text-indigo-400" />
+          AI 튜터에게 묻기
+        </button>
+      )}
     </div>
   );
 }
