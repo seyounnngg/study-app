@@ -74,10 +74,25 @@ export interface ConceptsData {
   meta: ConceptsMeta;
 }
 
+export interface TutorAttachment {
+  mimeType: string;
+  dataUrl: string;
+}
+
+export interface TutorMessage {
+  role: "user" | "assistant";
+  content: string;
+  quote?: string;
+  image?: TutorAttachment;
+  provider?: AiProvider;
+  durationMs?: number;
+}
+
 export interface DocumentDetail {
   meta: DocumentMeta;
   pages: ExtractedPage[];
   sections: Section[];
   translatedPageCount: number;
   concepts: ConceptsData | null;
+  tutorMessages: TutorMessage[];
 }
