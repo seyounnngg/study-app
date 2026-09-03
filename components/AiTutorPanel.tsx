@@ -3,25 +3,14 @@
 import { useEffect, useRef, useState } from "react";
 import Markdown from "@/components/Markdown";
 import { SparkleIcon, SendIcon, CloseIcon, ImageIcon } from "@/components/icons";
-
-interface Attachment {
-  mimeType: string;
-  dataUrl: string;
-}
-
-interface ChatMessage {
-  role: "user" | "assistant";
-  content: string;
-  quote?: string;
-  image?: Attachment;
-  provider?: string;
-  durationMs?: number;
-}
+import type { TutorAttachment, TutorMessage } from "@/lib/library/types";
 
 interface AiTutorPanelProps {
   docId: string;
   quote: string | null;
   onClearQuote: () => void;
+  initialMessages: TutorMessage[];
+  onMessagesChange: (messages: TutorMessage[]) => void;
 }
 
 function readFileAsDataUrl(file: File): Promise<string> {
@@ -33,10 +22,10 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
-export default function AiTutorPanel({ docId, quote, onClearQuote }: AiTutorPanelProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>([]);
+export default function AiTutorPanel({ docId, quote, onClearQuote, initialMessages, onMessagesChange }: AiTutorPanelProps) {
+  const [messages, setMessages] = useState<TutorMessage[]>(initialMessages);
   const [input, setInput] = useState("");
-  const [attachment, setAttachment] = useState<Attachment | null>(null);
+  const [attachment, setAttachment] = useState<TutorAttachment | null>(null);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -51,6 +40,8 @@ export default function AiTutorPanel({ docId, quote, onClearQuote }: AiTutorPane
     setError(null);
     setAttachment(null);
     onClearQuote();
+    onMessagesChange([]);
+    fetch(`/api/library/documents/${docId}/tutor/reset`, { method: "POST" }).catch(() => {});
   }
 
   async function handlePickImage(e: React.ChangeEvent<HTMLInputElement>) {
@@ -61,11 +52,11 @@ export default function AiTutorPanel({ docId, quote, onClearQuote }: AiTutorPane
     setAttachment({ mimeType: file.type, dataUrl });
   }
 
-  async function handleSend() {
-    const text = input.trim();
+  async function handleSend(overrideText?: string) {
+    const text = (overrideText ?? input).trim();
     if ((!text && !attachment) || sending) return;
 
-    const userMessage: ChatMessage = {
+    const userMessage: TutorMessage = {
       role: "user",
       content: text,
       quote: quote ?? undefined,
@@ -96,10 +87,12 @@ export default function AiTutorPanel({ docId, quote, onClearQuote }: AiTutorPane
       });
       const data = await res.json();
       if (!res.ok) throw new Error(data.error ?? "답변을 받지 못했습니다.");
-      setMessages((prev) => [
-        ...prev,
+      const withAnswer: TutorMessage[] = [
+        ...nextMessages,
         { role: "assistant", content: data.answer, provider: data.provider, durationMs: data.durationMs },
-      ]);
+      ];
+      setMessages(withAnswer);
+      onMessagesChange(withAnswer);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
     } finally {
@@ -206,9 +199,16 @@ export default function AiTutorPanel({ docId, quote, onClearQuote }: AiTutorPane
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
+              // For IME input (Korean etc.), the Enter that commits the
+              // composition's last character updates the textarea's DOM
+              // value synchronously before this handler runs, but React's
+              // `input` state (from the composition's own onChange) can
+              // still be one render behind. Read the live DOM value instead
+              // of `input` so that trailing character is never dropped from
+              // the sent text or left stranded in the box afterward.
               if (e.key === "Enter" && !e.shiftKey) {
                 e.preventDefault();
-                handleSend();
+                handleSend(e.currentTarget.value);
               }
             }}
             rows={1}
@@ -216,7 +216,7 @@ export default function AiTutorPanel({ docId, quote, onClearQuote }: AiTutorPane
             className="max-h-32 flex-1 resize-none rounded-xl border border-white/[0.08] bg-neutral-900 px-3 py-2 text-sm text-neutral-200 outline-none placeholder:text-neutral-600 focus:border-white/20"
           />
           <button
-            onClick={handleSend}
+            onClick={() => handleSend()}
             disabled={(!input.trim() && !attachment) || sending}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-neutral-900 transition-colors hover:bg-neutral-200 disabled:opacity-30"
             aria-label="보내기"

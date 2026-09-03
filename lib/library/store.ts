@@ -3,7 +3,15 @@ import path from "node:path";
 import fs from "node:fs/promises";
 import { config } from "@/lib/config";
 import { extractPages } from "@/lib/pdf/extractPages";
-import type { ConceptsData, DocumentDetail, DocumentMeta, DocumentStatus, Folder, Section } from "@/lib/library/types";
+import type {
+  ConceptsData,
+  DocumentDetail,
+  DocumentMeta,
+  DocumentStatus,
+  Folder,
+  Section,
+  TutorMessage,
+} from "@/lib/library/types";
 
 const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), config.dataDir);
 const FOLDERS_DIR = path.join(ROOT, "folders");
@@ -136,6 +144,9 @@ function documentSectionsPath(id: string) {
 function documentConceptsPath(id: string) {
   return path.join(documentDir(id), "concepts.json");
 }
+function documentTutorPath(id: string) {
+  return path.join(documentDir(id), "tutor.json");
+}
 
 export async function listDocuments(folderId?: string | null): Promise<DocumentMeta[]> {
   await ensureDir(DOCUMENTS_DIR);
@@ -190,7 +201,8 @@ export async function getDocument(docId: string): Promise<DocumentDetail | null>
   const sections = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
   const translatedPageCount = new Set(sections.flatMap((s) => s.pages)).size;
   const concepts = await readJson<ConceptsData>(documentConceptsPath(docId));
-  return { meta, pages, sections, translatedPageCount, concepts };
+  const tutorMessages = (await readJson<TutorMessage[]>(documentTutorPath(docId))) ?? [];
+  return { meta, pages, sections, translatedPageCount, concepts, tutorMessages };
 }
 
 export async function renameDocument(docId: string, name: string): Promise<DocumentMeta> {
@@ -271,6 +283,20 @@ export async function saveDocumentConcepts(docId: string, data: ConceptsData): P
 export async function resetDocumentConcepts(docId: string): Promise<void> {
   return withDocLock(docId, async () => {
     await fs.rm(documentConceptsPath(docId), { force: true });
+  });
+}
+
+export async function appendTutorMessages(docId: string, newMessages: TutorMessage[]): Promise<void> {
+  return withDocLock(docId, async () => {
+    if (!(await getDocumentMeta(docId))) return;
+    const current = (await readJson<TutorMessage[]>(documentTutorPath(docId))) ?? [];
+    await writeJson(documentTutorPath(docId), [...current, ...newMessages]);
+  });
+}
+
+export async function resetTutorMessages(docId: string): Promise<void> {
+  return withDocLock(docId, async () => {
+    await fs.rm(documentTutorPath(docId), { force: true });
   });
 }
 

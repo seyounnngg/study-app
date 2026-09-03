@@ -1,8 +1,9 @@
 import { NextResponse } from "next/server";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { tutorPrompt, type TutorHistoryTurn } from "@/lib/ai/prompts";
-import { getDocument } from "@/lib/library/store";
+import { appendTutorMessages, getDocument } from "@/lib/library/store";
 import type { AiImage } from "@/lib/ai/types";
+import type { TutorMessage } from "@/lib/library/types";
 
 const MAX_CONTEXT_CHARS = 24000;
 const MAX_IMAGE_BASE64_CHARS = 8_000_000;
@@ -56,6 +57,21 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
 
   try {
     const result = await runWithFallback(tutorPrompt({ context, quote, history, question, hasImage: !!image }), image);
+
+    const userMessage: TutorMessage = {
+      role: "user",
+      content: question,
+      quote,
+      image: image ? { mimeType: image.mimeType, dataUrl: `data:${image.mimeType};base64,${image.data}` } : undefined,
+    };
+    const assistantMessage: TutorMessage = {
+      role: "assistant",
+      content: result.text,
+      provider: result.provider,
+      durationMs: result.durationMs,
+    };
+    await appendTutorMessages(docId, [userMessage, assistantMessage]);
+
     return NextResponse.json({
       answer: result.text,
       provider: result.provider,

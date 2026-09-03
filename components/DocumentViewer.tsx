@@ -160,6 +160,10 @@ export default function DocumentViewer({ docId }: { docId: string }) {
       .finally(() => setGeneratingConcepts(false));
   }
 
+  function handleTutorMessagesChange(messages: DocumentDetail["tutorMessages"]) {
+    setDetail((prev) => (prev ? { ...prev, tutorMessages: messages } : prev));
+  }
+
   if (loadError) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-neutral-950 p-4 text-red-400">
@@ -280,7 +284,13 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                   />
                 )}
                 {rightTab === "tutor" && (
-                  <AiTutorPanel docId={docId} quote={pendingQuote} onClearQuote={() => setPendingQuote(null)} />
+                  <AiTutorPanel
+                    docId={docId}
+                    quote={pendingQuote}
+                    onClearQuote={() => setPendingQuote(null)}
+                    initialMessages={detail.tutorMessages}
+                    onMessagesChange={handleTutorMessagesChange}
+                  />
                 )}
               </div>
             </div>
