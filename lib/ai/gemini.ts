@@ -76,7 +76,11 @@ export async function completeWithGemini(prompt: string, image?: AiImage, apiKey
     if (response.status === 400 || response.status === 403) {
       throw new ProviderAuthError("gemini", `Gemini API 키가 유효하지 않습니다: ${body.error?.message ?? ""}`);
     }
-    if (response.status === 429 && attempt < MAX_RATE_LIMIT_RETRIES) {
+    // 429 (rate limit) and 5xx (Google's own infra having a transient
+    // blip — e.g. 503 Service Unavailable) are both worth a short retry
+    // before giving up on this key; 5xx has no RetryInfo detail, so it
+    // just uses the default backoff.
+    if ((response.status === 429 || response.status >= 500) && attempt < MAX_RATE_LIMIT_RETRIES) {
       await sleep(parseRetryDelayMs(body));
       continue;
     }
