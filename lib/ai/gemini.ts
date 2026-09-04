@@ -35,8 +35,9 @@ interface GeminiResponse {
   }>;
 }
 
-export async function completeWithGemini(prompt: string, image?: AiImage): Promise<AiResult> {
-  if (!config.geminiApiKey) {
+export async function completeWithGemini(prompt: string, image?: AiImage, apiKey?: string): Promise<AiResult> {
+  const key = apiKey || config.geminiApiKey;
+  if (!key) {
     throw new ProviderAuthError("gemini", "GEMINI_API_KEY가 설정되지 않았습니다.");
   }
 
@@ -50,7 +51,7 @@ export async function completeWithGemini(prompt: string, image?: AiImage): Promi
     try {
       response = await fetch(url, {
         method: "POST",
-        headers: { "Content-Type": "application/json", "X-goog-api-key": config.geminiApiKey },
+        headers: { "Content-Type": "application/json", "X-goog-api-key": key },
         body: JSON.stringify({ contents: [{ parts }] }),
       });
     } catch (err) {
