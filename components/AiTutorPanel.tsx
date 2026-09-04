@@ -30,9 +30,23 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialMessag
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const scrollContainerRef = useRef<HTMLDivElement>(null);
+  // Tracks whether the user was already at the bottom right before this
+  // update — only auto-scroll in that case, so reading up through earlier
+  // history doesn't get yanked back down when a new answer lands. Starts
+  // true so the panel still opens scrolled to the latest message.
+  const shouldAutoScrollRef = useRef(true);
+
+  function handleScroll() {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+    shouldAutoScrollRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  }
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    if (shouldAutoScrollRef.current) {
+      bottomRef.current?.scrollIntoView({ behavior: "smooth" });
+    }
   }, [messages, sending]);
 
   function handleNewChat() {
@@ -65,6 +79,11 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialMessag
     const nextMessages = [...messages, userMessage];
     setMessages(nextMessages);
     setInput("");
+    // Enter-to-commit on a Korean (or other IME) composition can fire its
+    // own native input/compositionend event slightly *after* this handler
+    // runs, re-populating the field with just the last character — clearing
+    // again next frame catches that straggler without affecting normal typing.
+    requestAnimationFrame(() => setInput(""));
     setError(null);
     setSending(true);
     const sentQuote = quote;
@@ -102,7 +121,7 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialMessag
 
   return (
     <div className="flex h-full flex-col bg-neutral-950">
-      <div className="flex-1 overflow-auto p-4">
+      <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-auto p-4">
         {messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-neutral-600">
             <SparkleIcon className="h-6 w-6 text-neutral-500" />
