@@ -258,8 +258,13 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                   </button>
                 )}
               </div>
-              <div className="min-h-0 flex-1">
-                {rightTab === "translate" && (
+              {/* All three stay mounted and stacked (never `display:none`,
+                  which resets scrollTop in this browser even without
+                  unmounting) so switching tabs preserves each one's scroll
+                  position. `visibility` keeps the box — and its scroll
+                  offset — intact while just skipping the paint. */}
+              <div className="relative min-h-0 flex-1">
+                <div className={`absolute inset-0 ${rightTab === "translate" ? "visible" : "invisible"}`}>
                   <SectionList
                     docId={docId}
                     pages={detail.pages}
@@ -272,8 +277,8 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                     onSummaryReady={handleSummaryReady}
                     onJumpToPage={handleJumpToPage}
                   />
-                )}
-                {rightTab === "concepts" && (
+                </div>
+                <div className={`absolute inset-0 ${rightTab === "concepts" ? "visible" : "invisible"}`}>
                   <ConceptsPanel
                     docId={docId}
                     concepts={detail.concepts}
@@ -282,8 +287,8 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                     onGenerate={() => handleGenerateConcepts(false)}
                     onJumpToPage={handleJumpToPage}
                   />
-                )}
-                {rightTab === "tutor" && (
+                </div>
+                <div className={`absolute inset-0 ${rightTab === "tutor" ? "visible" : "invisible"}`}>
                   <AiTutorPanel
                     docId={docId}
                     quote={pendingQuote}
@@ -291,7 +296,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                     initialMessages={detail.tutorMessages}
                     onMessagesChange={handleTutorMessagesChange}
                   />
-                )}
+                </div>
               </div>
             </div>
           }
