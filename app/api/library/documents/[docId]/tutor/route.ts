@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { tutorPrompt, type TutorHistoryTurn } from "@/lib/ai/prompts";
+import { config } from "@/lib/config";
 import { appendTutorMessages, getDocument } from "@/lib/library/store";
 import type { AiImage } from "@/lib/ai/types";
 import type { TutorMessage } from "@/lib/library/types";
@@ -56,7 +57,11 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
       : fullContext;
 
   try {
-    const result = await runWithFallback(tutorPrompt({ context, quote, history, question, hasImage: !!image }), image);
+    const result = await runWithFallback(
+      tutorPrompt({ context, quote, history, question, hasImage: !!image }),
+      image,
+      config.geminiApiKeyConceptsTutor,
+    );
 
     const userMessage: TutorMessage = {
       role: "user",

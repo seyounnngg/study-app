@@ -9,12 +9,12 @@ export type TaskOutcome =
   | { mode: "single"; result: FallbackResult }
   | { mode: "compare"; result: CompareResult };
 
-async function dispatch(prompt: string, mode: AiMode): Promise<TaskOutcome> {
+async function dispatch(prompt: string, mode: AiMode, geminiApiKey?: string): Promise<TaskOutcome> {
   if (mode === "compare") {
     return { mode: "compare", result: await runCompare(prompt) };
   }
   if (mode === "gemini") {
-    const result = await completeWithGemini(prompt);
+    const result = await completeWithGemini(prompt, undefined, geminiApiKey);
     return { mode: "single", result: { ...result, fellBack: false } };
   }
   if (mode === "openai") {
@@ -25,13 +25,13 @@ async function dispatch(prompt: string, mode: AiMode): Promise<TaskOutcome> {
     const result = await completeWithOllama(prompt);
     return { mode: "single", result: { ...result, fellBack: false } };
   }
-  return { mode: "single", result: await runWithFallback(prompt) };
+  return { mode: "single", result: await runWithFallback(prompt, undefined, geminiApiKey) };
 }
 
-export function translatePage(pageText: string, mode: AiMode): Promise<TaskOutcome> {
-  return dispatch(translatePrompt(pageText), mode);
+export function translatePage(pageText: string, mode: AiMode, geminiApiKey?: string): Promise<TaskOutcome> {
+  return dispatch(translatePrompt(pageText), mode, geminiApiKey);
 }
 
-export function explainPage(koreanText: string, mode: AiMode): Promise<TaskOutcome> {
-  return dispatch(easyExplainPrompt(koreanText), mode);
+export function explainPage(koreanText: string, mode: AiMode, geminiApiKey?: string): Promise<TaskOutcome> {
+  return dispatch(easyExplainPrompt(koreanText), mode, geminiApiKey);
 }

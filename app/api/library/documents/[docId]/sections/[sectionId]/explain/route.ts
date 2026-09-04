@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import { explainPage } from "@/lib/ai/tasks";
+import { config } from "@/lib/config";
 import { getDocument, updateSectionExplain } from "@/lib/library/store";
 
 export async function POST(
@@ -21,7 +22,7 @@ export async function POST(
   }
 
   try {
-    const outcome = await explainPage(section.translatedText, "auto");
+    const outcome = await explainPage(section.translatedText, "auto", config.geminiApiKeyExplain);
     if (outcome.mode !== "single") {
       throw new Error("explainPage returned a compare outcome for mode 'auto'");
     }

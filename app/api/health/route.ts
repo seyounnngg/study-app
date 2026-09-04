@@ -3,14 +3,19 @@ import OpenAI from "openai";
 import { config } from "@/lib/config";
 
 async function checkGemini(): Promise<{ ok: boolean; detail: string }> {
-  if (!config.geminiApiKey) {
+  // Representative check: the app now spreads calls across four separate
+  // Gemini projects (lib/config.ts), each falling back to GEMINI_API_KEY if
+  // unset — checking that base key alone would wrongly report "not
+  // configured" for a setup that only sets the per-feature keys.
+  const key = config.geminiApiKeyTranslateA || config.geminiApiKey;
+  if (!key) {
     return { ok: false, detail: "GEMINI_API_KEY가 설정되지 않았습니다." };
   }
   try {
     // Listing models (rather than generating content) checks the key
     // without spending generation tokens against the free-tier quota.
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${config.geminiModel}`, {
-      headers: { "X-goog-api-key": config.geminiApiKey },
+      headers: { "X-goog-api-key": key },
     });
     if (res.status === 400 || res.status === 403) {
       return { ok: false, detail: "API 키가 유효하지 않습니다." };

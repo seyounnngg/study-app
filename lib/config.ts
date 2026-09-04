@@ -1,6 +1,13 @@
 export const config = {
   geminiApiKey: process.env.GEMINI_API_KEY ?? "",
   geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.6-flash",
+  // Separate free-tier Gemini projects per feature so one heavy consumer
+  // (translation, chunked across many calls) can't starve the others of
+  // quota. Each falls back to the shared GEMINI_API_KEY if its own isn't set.
+  geminiApiKeyTranslateA: process.env.GEMINI_API_KEY_TRANSLATE_A || process.env.GEMINI_API_KEY || "",
+  geminiApiKeyTranslateB: process.env.GEMINI_API_KEY_TRANSLATE_B || process.env.GEMINI_API_KEY || "",
+  geminiApiKeyConceptsTutor: process.env.GEMINI_API_KEY_CONCEPTS_TUTOR || process.env.GEMINI_API_KEY || "",
+  geminiApiKeyExplain: process.env.GEMINI_API_KEY_EXPLAIN || process.env.GEMINI_API_KEY || "",
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",
   openaiModel: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
   openaiBaseUrl: process.env.OPENAI_BASE_URL,

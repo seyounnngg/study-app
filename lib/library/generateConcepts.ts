@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { conceptsPrompt } from "@/lib/ai/prompts";
+import { config } from "@/lib/config";
 import { getDocument, saveDocumentConcepts } from "@/lib/library/store";
 import type { Concept, ConceptsData } from "@/lib/library/types";
 
@@ -82,7 +83,7 @@ export async function generateConcepts(docId: string): Promise<ConceptsData> {
     sortedSections.map((s) => ({ pages: s.pages, title: s.title, translatedText: s.translatedText })),
   );
 
-  const result = await runWithFallback(prompt);
+  const result = await runWithFallback(prompt, undefined, config.geminiApiKeyConceptsTutor);
   const parsed = parseConceptsResponse(result.text);
   if (!parsed) throw new Error("개념을 생성하지 못했습니다. 잠시 후 다시 시도해주세요.");
 

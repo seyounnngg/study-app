@@ -18,9 +18,9 @@ function fallbackReasonFor(provider: string, err: unknown): string {
 
 // Gemini free tier first (no cost), OpenAI as a paid safety net, local
 // Ollama as the last resort if both hosted providers are unreachable.
-export async function runWithFallback(prompt: string, image?: AiImage): Promise<FallbackResult> {
+export async function runWithFallback(prompt: string, image?: AiImage, geminiApiKey?: string): Promise<FallbackResult> {
   try {
-    const result = await completeWithGemini(prompt, image);
+    const result = await completeWithGemini(prompt, image, geminiApiKey);
     return { ...result, fellBack: false };
   } catch (geminiErr) {
     const geminiMessage = geminiErr instanceof Error ? geminiErr.message : String(geminiErr);

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { documentSummaryPrompt } from "@/lib/ai/prompts";
+import { config } from "@/lib/config";
 import { getDocument, updateDocumentSummary } from "@/lib/library/store";
 
 export async function POST(_request: Request, ctx: RouteContext<"/api/library/documents/[docId]/summary">) {
@@ -23,7 +24,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/library/do
     .join("\n\n");
 
   try {
-    const result = await runWithFallback(documentSummaryPrompt(fullText));
+    const result = await runWithFallback(documentSummaryPrompt(fullText), undefined, config.geminiApiKeyTranslateA);
     const summary = {
       text: result.text,
       provider: result.provider,

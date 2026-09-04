@@ -76,9 +76,9 @@ export function parseBatchResponse(raw: string, expectedPages: number[]): Parsed
   return sections;
 }
 
-async function translateChunk(pages: ExtractedPage[]): Promise<Section[]> {
+async function translateChunk(pages: ExtractedPage[], geminiApiKey: string): Promise<Section[]> {
   const prompt = batchTranslatePrompt(pages.map((p) => ({ pageNumber: p.pageNumber, text: p.text })));
-  const result = await runWithFallback(prompt);
+  const result = await runWithFallback(prompt, undefined, geminiApiKey);
 
   const expectedPages = pages.map((p) => p.pageNumber);
   const truncated =
@@ -107,7 +107,7 @@ async function translateChunk(pages: ExtractedPage[]): Promise<Section[]> {
   // chunk's pages individually so we never silently drop content.
   return Promise.all(
     pages.map(async (page): Promise<Section> => {
-      const outcome = await translatePage(page.text, "auto");
+      const outcome = await translatePage(page.text, "auto", geminiApiKey);
       if (outcome.mode !== "single") {
         throw new Error("translatePage returned a compare outcome for mode 'auto'");
       }
@@ -136,10 +136,14 @@ export async function translateDocument(docId: string): Promise<void> {
   }
 
   const chunks = chunkPages(pages, config.libraryChunkMaxChars);
+  // Alternate between two Gemini projects per chunk so a long document
+  // doesn't burn through one project's free-tier quota (and fall over to
+  // paid OpenAI) partway through.
+  const translateKeys = [config.geminiApiKeyTranslateA, config.geminiApiKeyTranslateB];
 
-  for (const chunk of chunks) {
+  for (const [i, chunk] of chunks.entries()) {
     try {
-      const sections = await translateChunk(chunk);
+      const sections = await translateChunk(chunk, translateKeys[i % translateKeys.length]);
       await appendSections(docId, sections);
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
