@@ -325,7 +325,14 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
         <div className="flex flex-col gap-4">
           {messages.map((m, i) => (
             <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-              <div className={`max-w-[85%] ${m.role === "user" ? "items-end" : "items-start"} flex flex-col gap-1.5`}>
+              {/* min-w-0: this is a flex item of the row above, whose default
+                  min-width is its content's min-content size — a wide table
+                  in the answer would otherwise win over max-w-[85%] and push
+                  the whole message list into horizontal scroll instead of
+                  just the table itself. */}
+              <div
+                className={`min-w-0 max-w-[85%] ${m.role === "user" ? "items-end" : "items-start"} flex flex-col gap-1.5`}
+              >
                 {m.quote && (
                   <div className="flex items-start gap-1.5 rounded-lg border border-white/[0.08] bg-neutral-900/70 px-2.5 py-1.5 text-xs text-neutral-400">
                     <span aria-hidden className="shrink-0 leading-4">
@@ -339,11 +346,18 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
                   <img src={m.image.dataUrl} alt="첨부 이미지" className="max-h-40 rounded-lg border border-white/[0.08]" />
                 )}
                 {m.content && (
+                  // max-w-full: as a flex item of the column above with
+                  // align-items: start/end (not stretch), this sizes itself
+                  // to fit its content — a wide table would otherwise make
+                  // it visually spill past the bubble wrapper's max-w-[85%]
+                  // instead of respecting it, leaving the table's own
+                  // overflow-x-auto (in Markdown) nothing to actually scroll
+                  // within.
                   <div
                     className={
                       m.role === "user"
-                        ? "rounded-2xl rounded-tr-sm bg-neutral-800 px-3.5 py-2 text-sm text-neutral-100"
-                        : "rounded-2xl rounded-tl-sm border border-white/[0.07] bg-neutral-900/70 px-3.5 py-2 text-sm text-neutral-200"
+                        ? "max-w-full min-w-0 rounded-2xl rounded-tr-sm bg-neutral-800 px-3.5 py-2 text-sm text-neutral-100"
+                        : "max-w-full min-w-0 rounded-2xl rounded-tl-sm border border-white/[0.07] bg-neutral-900/70 px-3.5 py-2 text-sm text-neutral-200"
                     }
                   >
                     {m.role === "assistant" ? <Markdown>{m.content}</Markdown> : m.content}
