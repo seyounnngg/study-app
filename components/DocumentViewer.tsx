@@ -160,8 +160,8 @@ export default function DocumentViewer({ docId }: { docId: string }) {
       .finally(() => setGeneratingConcepts(false));
   }
 
-  function handleTutorMessagesChange(messages: DocumentDetail["tutorMessages"]) {
-    setDetail((prev) => (prev ? { ...prev, tutorMessages: messages } : prev));
+  function handleTutorThreadsChange(threads: DocumentDetail["tutorThreads"]) {
+    setDetail((prev) => (prev ? { ...prev, tutorThreads: threads } : prev));
   }
 
   if (loadError) {
@@ -293,8 +293,8 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                     docId={docId}
                     quote={pendingQuote}
                     onClearQuote={() => setPendingQuote(null)}
-                    initialMessages={detail.tutorMessages}
-                    onMessagesChange={handleTutorMessagesChange}
+                    initialThreads={detail.tutorThreads}
+                    onThreadsChange={handleTutorThreadsChange}
                   />
                 </div>
               </div>
