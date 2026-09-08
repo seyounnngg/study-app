@@ -18,6 +18,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
     return NextResponse.json({ error: "질문을 입력해주세요." }, { status: 400 });
   }
   const requestedThreadId = typeof body?.threadId === "string" && body.threadId ? body.threadId : undefined;
+  const requestedTitle = typeof body?.title === "string" && body.title.trim() ? body.title.trim() : null;
   const quote = typeof body?.quote === "string" && body.quote.trim() ? body.quote.trim() : undefined;
   const history: TutorHistoryTurn[] = Array.isArray(body?.history)
     ? body.history.filter(
@@ -65,7 +66,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
     );
     // Created only after the AI call succeeds, so a failed request never
     // leaves an empty, message-less thread behind in tutor.json.
-    const threadId = requestedThreadId ?? (await createTutorThread(docId)).id;
+    const threadId = requestedThreadId ?? (await createTutorThread(docId, requestedTitle)).id;
 
     const userMessage: TutorMessage = {
       role: "user",

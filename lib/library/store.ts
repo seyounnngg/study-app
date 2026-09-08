@@ -308,13 +308,25 @@ async function readTutorThreads(docId: string): Promise<TutorThread[]> {
   return raw as TutorThread[];
 }
 
-export async function createTutorThread(docId: string): Promise<TutorThread> {
+export async function createTutorThread(docId: string, title: string | null = null): Promise<TutorThread> {
   return withDocLock(docId, async () => {
     const threads = await readTutorThreads(docId);
     const now = new Date().toISOString();
-    const thread: TutorThread = { id: randomUUID(), title: null, createdAt: now, updatedAt: now, messages: [] };
+    const thread: TutorThread = { id: randomUUID(), title, createdAt: now, updatedAt: now, messages: [] };
     await writeJson(documentTutorPath(docId), [...threads, thread]);
     return thread;
+  });
+}
+
+export async function renameTutorThread(docId: string, threadId: string, title: string): Promise<TutorThread> {
+  return withDocLock(docId, async () => {
+    const threads = await readTutorThreads(docId);
+    const idx = threads.findIndex((t) => t.id === threadId);
+    if (idx === -1) throw new Error(`채팅방을 찾을 수 없습니다: ${threadId}`);
+    const updated: TutorThread = { ...threads[idx], title };
+    threads[idx] = updated;
+    await writeJson(documentTutorPath(docId), threads);
+    return updated;
   });
 }
 
