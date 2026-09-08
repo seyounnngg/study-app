@@ -19,7 +19,7 @@ export default function SplitLayout({ left, right }: SplitLayoutProps) {
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex shrink-0 items-center justify-center gap-1 border-b border-neutral-800 bg-neutral-900 px-3 py-1.5 text-xs text-neutral-400">
         <button onClick={() => setLeftPercent(100)} className="rounded px-2 py-1 hover:bg-neutral-800 hover:text-neutral-100">
           PDF 전체화면
@@ -31,7 +31,14 @@ export default function SplitLayout({ left, right }: SplitLayoutProps) {
           패널 전체화면
         </button>
       </div>
-      <div ref={containerRef} className="flex min-h-0 flex-1">
+      {/* min-w-0 here (and on every flex ancestor up to DocumentViewer's row)
+          matters once either pane holds something wide — a table, a landscape
+          PDF page. A flex item's default min-width is its content's min-content
+          size, not 0; without overriding that, this row refuses to shrink below
+          that width and the leftPercent/rightPercent split gets computed
+          against that inflated width instead of the real viewport, pushing the
+          right pane off-screen when the window narrows. */}
+      <div ref={containerRef} className="flex min-h-0 min-w-0 flex-1">
         {/* Both panes stay mounted at all times (width can go to 0) so that
             switching presets never discards PageViewer's in-progress cache. */}
         <div style={{ width: `${leftPercent}%` }} className="h-full min-w-0 overflow-hidden">

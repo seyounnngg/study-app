@@ -59,6 +59,14 @@ function LazyPage({
         elRef.current = el;
         registerRef(pageNumber, el);
       }}
+      // `mx-auto` instead of a parent `items-center` flex: when a page is
+      // wider than the pane (a narrow window, or a zoomed-in landscape
+      // slide), flex-centering pushes half the overflow to the left of the
+      // scroll container's origin, which scrollLeft can never reach — the
+      // page's left edge becomes permanently invisible. Auto margins
+      // degrade to 0 once content overflows, so the page's left edge always
+      // sits at the scrollable origin and the whole thing stays reachable.
+      className="w-fit mx-auto"
     >
       {visible ? (
         <Page
@@ -160,7 +168,7 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
         </button>
       </div>
       <div ref={scrollContainerRef} className="flex-1 overflow-auto">
-        <div className="flex flex-col items-center gap-4 p-4">
+        <div className="flex flex-col gap-4 p-4">
           {loadError ? (
             <p className="text-sm text-red-400">{loadError}</p>
           ) : (

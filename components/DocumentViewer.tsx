@@ -185,7 +185,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
       <header className="flex shrink-0 items-center gap-3 border-b border-neutral-800 px-4 py-3">
         <Link
           href={detail.meta.folderId ? `/?folderId=${detail.meta.folderId}` : "/"}
-          className="text-sm text-neutral-500 hover:text-neutral-300"
+          className="shrink-0 whitespace-nowrap text-sm text-neutral-500 hover:text-neutral-300"
         >
           ← 자료실
         </Link>
@@ -196,24 +196,28 @@ export default function DocumentViewer({ docId }: { docId: string }) {
             onChange={(e) => setNameDraft(e.target.value)}
             onBlur={saveRename}
             onKeyDown={(e) => e.key === "Enter" && saveRename()}
-            className="rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-lg font-semibold"
+            className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-lg font-semibold"
           />
         ) : (
-          <h1 onClick={startRename} className="cursor-pointer text-lg font-semibold hover:underline">
+          <h1 onClick={startRename} className="min-w-0 flex-1 truncate cursor-pointer text-lg font-semibold hover:underline">
             {detail.meta.name}
           </h1>
         )}
       </header>
 
-      <div ref={selectableRef} className="flex min-h-0 flex-1">
+      <div ref={selectableRef} className="flex min-h-0 min-w-0 flex-1">
         <SplitLayout
           left={<LibraryPdfPane fileUrl={`/api/library/documents/${docId}/file`} scrollTarget={scrollTarget} />}
           right={
             <div className="flex h-full flex-col bg-neutral-950">
-              <div className="flex shrink-0 items-center gap-1 border-b border-white/[0.06] px-3 py-2">
+              {/* overflow-x-auto + shrink-0/whitespace-nowrap on each button:
+                  a narrow pane should let this row scroll sideways rather
+                  than squeeze each label's text down until it wraps
+                  mid-word. */}
+              <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-white/[0.06] px-3 py-2">
                 <button
                   onClick={() => setRightTab("translate")}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                     rightTab === "translate" ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:text-neutral-300"
                   }`}
                 >
@@ -221,7 +225,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                 </button>
                 <button
                   onClick={() => setRightTab("concepts")}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                     rightTab === "concepts" ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:text-neutral-300"
                   }`}
                 >
@@ -229,11 +233,11 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                 </button>
                 <button
                   onClick={() => setRightTab("tutor")}
-                  className={`flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
+                  className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                     rightTab === "tutor" ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:text-neutral-300"
                   }`}
                 >
-                  <SparkleIcon className="h-3.5 w-3.5 text-indigo-400" />
+                  <SparkleIcon className="h-3.5 w-3.5 shrink-0 text-indigo-400" />
                   AI 튜터
                 </button>
 
@@ -241,7 +245,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                   <button
                     onClick={handleRetranslate}
                     disabled={detail.meta.status === "translating"}
-                    className="ml-auto rounded border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-900 disabled:opacity-40"
+                    className="ml-auto shrink-0 whitespace-nowrap rounded border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-900 disabled:opacity-40"
                     title="번역과 요약을 처음부터 다시 생성합니다"
                   >
                     ↻ 다시 생성
@@ -251,7 +255,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                   <button
                     onClick={() => handleGenerateConcepts(true)}
                     disabled={generatingConcepts}
-                    className="ml-auto rounded border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-900 disabled:opacity-40"
+                    className="ml-auto shrink-0 whitespace-nowrap rounded border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-900 disabled:opacity-40"
                     title="개념을 처음부터 다시 생성합니다"
                   >
                     ↻ 다시 생성
