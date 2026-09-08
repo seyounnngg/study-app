@@ -88,11 +88,19 @@ export interface TutorMessage {
   durationMs?: number;
 }
 
+export interface TutorThread {
+  id: string;
+  title: string | null;
+  createdAt: string;
+  updatedAt: string;
+  messages: TutorMessage[];
+}
+
 export interface DocumentDetail {
   meta: DocumentMeta;
   pages: ExtractedPage[];
   sections: Section[];
   translatedPageCount: number;
   concepts: ConceptsData | null;
-  tutorMessages: TutorMessage[];
+  tutorThreads: TutorThread[];
 }

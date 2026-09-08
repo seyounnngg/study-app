@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { tutorPrompt, type TutorHistoryTurn } from "@/lib/ai/prompts";
 import { config } from "@/lib/config";
-import { appendTutorMessages, getDocument } from "@/lib/library/store";
+import { appendTutorMessages, createTutorThread, getDocument } from "@/lib/library/store";
 import type { AiImage } from "@/lib/ai/types";
 import type { TutorMessage } from "@/lib/library/types";
 
@@ -17,6 +17,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
   if (!question) {
     return NextResponse.json({ error: "질문을 입력해주세요." }, { status: 400 });
   }
+  const requestedThreadId = typeof body?.threadId === "string" && body.threadId ? body.threadId : undefined;
   const quote = typeof body?.quote === "string" && body.quote.trim() ? body.quote.trim() : undefined;
   const history: TutorHistoryTurn[] = Array.isArray(body?.history)
     ? body.history.filter(
@@ -62,6 +63,9 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
       image,
       config.geminiApiKeyConceptsTutor,
     );
+    // Created only after the AI call succeeds, so a failed request never
+    // leaves an empty, message-less thread behind in tutor.json.
+    const threadId = requestedThreadId ?? (await createTutorThread(docId)).id;
 
     const userMessage: TutorMessage = {
       role: "user",
@@ -75,9 +79,10 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
       provider: result.provider,
       durationMs: result.durationMs,
     };
-    await appendTutorMessages(docId, [userMessage, assistantMessage]);
+    await appendTutorMessages(docId, threadId, [userMessage, assistantMessage]);
 
     return NextResponse.json({
+      threadId,
       answer: result.text,
       provider: result.provider,
       model: result.model,

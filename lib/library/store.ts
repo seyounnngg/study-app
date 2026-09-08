@@ -11,6 +11,7 @@ import type {
   Folder,
   Section,
   TutorMessage,
+  TutorThread,
 } from "@/lib/library/types";
 
 const ROOT = path.join(/* turbopackIgnore: true */ process.cwd(), config.dataDir);
@@ -201,8 +202,8 @@ export async function getDocument(docId: string): Promise<DocumentDetail | null>
   const sections = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
   const translatedPageCount = new Set(sections.flatMap((s) => s.pages)).size;
   const concepts = await readJson<ConceptsData>(documentConceptsPath(docId));
-  const tutorMessages = (await readJson<TutorMessage[]>(documentTutorPath(docId))) ?? [];
-  return { meta, pages, sections, translatedPageCount, concepts, tutorMessages };
+  const tutorThreads = await readTutorThreads(docId);
+  return { meta, pages, sections, translatedPageCount, concepts, tutorThreads };
 }
 
 export async function renameDocument(docId: string, name: string): Promise<DocumentMeta> {
@@ -286,17 +287,51 @@ export async function resetDocumentConcepts(docId: string): Promise<void> {
   });
 }
 
-export async function appendTutorMessages(docId: string, newMessages: TutorMessage[]): Promise<void> {
+// tutor.json used to hold a flat TutorMessage[] (a single implicit chat).
+// A legacy file is detected by its entries having `role` instead of
+// `messages`, and is wrapped as the first thread on first read so existing
+// conversations survive the move to multi-thread chats.
+async function readTutorThreads(docId: string): Promise<TutorThread[]> {
+  const raw = await readJson<unknown[]>(documentTutorPath(docId));
+  if (!raw || raw.length === 0) return [];
+  if ("role" in (raw[0] as Record<string, unknown>)) {
+    const legacyThread: TutorThread = {
+      id: randomUUID(),
+      title: "이전 채팅",
+      createdAt: new Date(0).toISOString(),
+      updatedAt: new Date().toISOString(),
+      messages: raw as TutorMessage[],
+    };
+    await writeJson(documentTutorPath(docId), [legacyThread]);
+    return [legacyThread];
+  }
+  return raw as TutorThread[];
+}
+
+export async function createTutorThread(docId: string): Promise<TutorThread> {
   return withDocLock(docId, async () => {
-    if (!(await getDocumentMeta(docId))) return;
-    const current = (await readJson<TutorMessage[]>(documentTutorPath(docId))) ?? [];
-    await writeJson(documentTutorPath(docId), [...current, ...newMessages]);
+    const threads = await readTutorThreads(docId);
+    const now = new Date().toISOString();
+    const thread: TutorThread = { id: randomUUID(), title: null, createdAt: now, updatedAt: now, messages: [] };
+    await writeJson(documentTutorPath(docId), [...threads, thread]);
+    return thread;
   });
 }
 
-export async function resetTutorMessages(docId: string): Promise<void> {
+export async function appendTutorMessages(docId: string, threadId: string, newMessages: TutorMessage[]): Promise<TutorThread> {
   return withDocLock(docId, async () => {
-    await fs.rm(documentTutorPath(docId), { force: true });
+    const threads = await readTutorThreads(docId);
+    const idx = threads.findIndex((t) => t.id === threadId);
+    if (idx === -1) throw new Error(`채팅방을 찾을 수 없습니다: ${threadId}`);
+    const updated: TutorThread = {
+      ...threads[idx],
+      messages: [...threads[idx].messages, ...newMessages],
+      updatedAt: new Date().toISOString(),
+    };
+    threads[idx] = updated;
+    if (!(await getDocumentMeta(docId))) return updated;
+    await writeJson(documentTutorPath(docId), threads);
+    return updated;
   });
 }
 
