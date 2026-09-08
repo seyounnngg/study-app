@@ -41,6 +41,12 @@ function sortByRecent(threads: TutorThread[]): TutorThread[] {
 export default function AiTutorPanel({ docId, quote, onClearQuote, initialThreads, onThreadsChange }: AiTutorPanelProps) {
   const [threads, setThreads] = useState<TutorThread[]>(initialThreads);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(() => sortByRecent(initialThreads)[0]?.id ?? null);
+  // Showing the thread list and showing a conversation are mutually
+  // exclusive screens — once a chat is open, its history is the only thing
+  // on screen until the user explicitly goes back.
+  const [view, setView] = useState<"list" | "chat">(() => (sortByRecent(initialThreads)[0] ? "chat" : "list"));
+  const [editingTitle, setEditingTitle] = useState(false);
+  const [titleDraft, setTitleDraft] = useState("");
   const [input, setInput] = useState("");
   const [attachment, setAttachment] = useState<TutorAttachment | null>(null);
   const [sending, setSending] = useState(false);
@@ -76,12 +82,24 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
     shouldAutoScrollRef.current = true;
   }, [activeThreadId]);
 
+  // A quote sent in from selecting text in the document should always drop
+  // the user straight into composing a question, even if they were sitting
+  // on the chat list. Adjusting state during render (comparing against the
+  // last-seen quote) instead of an effect avoids an extra render pass.
+  const [lastQuote, setLastQuote] = useState(quote);
+  if (quote !== lastQuote) {
+    setLastQuote(quote);
+    if (quote) setView("chat");
+  }
+
   function handleSelectThread(id: string) {
-    if (id === activeThreadId) return;
+    if (id !== activeThreadId) {
+      setError(null);
+      setAttachment(null);
+      onClearQuote();
+    }
     setActiveThreadId(id);
-    setError(null);
-    setAttachment(null);
-    onClearQuote();
+    setView("chat");
   }
 
   function handleNewChat() {
@@ -91,12 +109,42 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
     const existingDraft = threads.find((t) => t.id.startsWith(TEMP_PREFIX) && t.messages.length === 0);
     if (existingDraft) {
       setActiveThreadId(existingDraft.id);
+      setView("chat");
       return;
     }
     const now = new Date().toISOString();
     const draft: TutorThread = { id: `${TEMP_PREFIX}${crypto.randomUUID()}`, title: null, createdAt: now, updatedAt: now, messages: [] };
     setThreads((prev) => [draft, ...prev]);
     setActiveThreadId(draft.id);
+    setView("chat");
+  }
+
+  function startRenameThread() {
+    if (!activeThread) return;
+    setTitleDraft(threadLabel(activeThread));
+    setEditingTitle(true);
+  }
+
+  function saveRenameThread() {
+    setEditingTitle(false);
+    if (!activeThread) return;
+    const title = titleDraft.trim();
+    if (!title || title === activeThread.title) return;
+    const targetId = activeThread.id;
+    setThreads((prev) => {
+      const idx = prev.findIndex((t) => t.id === targetId);
+      if (idx === -1) return prev;
+      const updated = prev.map((t, i) => (i === idx ? { ...t, title } : t));
+      if (!targetId.startsWith(TEMP_PREFIX)) onThreadsChange(updated);
+      return updated;
+    });
+    if (!targetId.startsWith(TEMP_PREFIX)) {
+      fetch(`/api/library/documents/${docId}/tutor/threads/${targetId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ title }),
+      }).catch(() => {});
+    }
   }
 
   async function handlePickImage(e: React.ChangeEvent<HTMLInputElement>) {
@@ -114,6 +162,7 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
     const priorMessages = activeThread?.messages ?? [];
     const isPersisted = !!activeThreadId && !activeThreadId.startsWith(TEMP_PREFIX);
     const draftId = activeThreadId ?? `${TEMP_PREFIX}${crypto.randomUUID()}`;
+    const draftTitle = activeThread?.title ?? null;
 
     const userMessage: TutorMessage = {
       role: "user",
@@ -127,11 +176,12 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
       const idx = prev.findIndex((t) => t.id === draftId);
       const now = new Date().toISOString();
       if (idx === -1) {
-        return [{ id: draftId, title: null, createdAt: now, updatedAt: now, messages: nextMessages }, ...prev];
+        return [{ id: draftId, title: draftTitle, createdAt: now, updatedAt: now, messages: nextMessages }, ...prev];
       }
       return prev.map((t, i) => (i === idx ? { ...t, messages: nextMessages, updatedAt: now } : t));
     });
     setActiveThreadId(draftId);
+    setView("chat");
     setInput("");
     // Enter-to-commit on a Korean (or other IME) composition can fire its
     // own native input/compositionend event slightly *after* this handler
@@ -151,6 +201,7 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           threadId: isPersisted ? draftId : undefined,
+          title: isPersisted ? undefined : draftTitle ?? undefined,
           question: text || "이미지를 보고 설명해줘",
           quote: sentQuote ?? undefined,
           history: priorMessages.map((m) => ({ role: m.role, content: m.content })),
@@ -175,7 +226,7 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
         const finalMessages = [...nextMessages, assistantMessage];
         const finalThread: TutorThread = {
           id: realThreadId,
-          title: idx !== -1 ? prev[idx].title : null,
+          title: idx !== -1 ? prev[idx].title : draftTitle,
           createdAt: idx !== -1 ? prev[idx].createdAt : new Date().toISOString(),
           updatedAt: new Date().toISOString(),
           messages: finalMessages,
@@ -201,156 +252,189 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
     }
   }
 
-  return (
-    <div className="flex h-full bg-neutral-950">
-      <div className="flex w-40 shrink-0 flex-col border-r border-white/[0.06]">
-        <div className="shrink-0 p-2">
+  if (view === "list") {
+    return (
+      <div className="flex h-full flex-col bg-neutral-950">
+        <div className="shrink-0 p-3">
           <button
             onClick={handleNewChat}
-            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] px-2 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:bg-white/[0.06]"
+            className="flex w-full items-center justify-center gap-1.5 rounded-lg border border-white/[0.08] px-3 py-2 text-sm font-medium text-neutral-300 transition-colors hover:bg-white/[0.06]"
           >
-            <PlusIcon className="h-3.5 w-3.5" />새 채팅
+            <PlusIcon className="h-4 w-4" />새 채팅
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto px-1.5 pb-2">
-          {sortedThreads.map((t) => (
-            <button
-              key={t.id}
-              onClick={() => handleSelectThread(t.id)}
-              title={threadLabel(t)}
-              className={`mb-0.5 block w-full truncate rounded-lg px-2 py-1.5 text-left text-xs transition-colors ${
-                t.id === activeThreadId ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:bg-white/[0.04] hover:text-neutral-300"
-              }`}
-            >
-              {threadLabel(t)}
-            </button>
-          ))}
+        <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-3">
+          {sortedThreads.length === 0 ? (
+            <p className="px-2 py-6 text-center text-xs text-neutral-600">아직 채팅방이 없어요.</p>
+          ) : (
+            sortedThreads.map((t) => (
+              <button
+                key={t.id}
+                onClick={() => handleSelectThread(t.id)}
+                className="mb-1 block w-full truncate rounded-lg px-3 py-2 text-left text-sm text-neutral-300 transition-colors hover:bg-white/[0.06]"
+              >
+                {threadLabel(t)}
+              </button>
+            ))
+          )}
         </div>
       </div>
+    );
+  }
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-auto p-4">
-          {messages.length === 0 && (
-            <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-neutral-600">
-              <SparkleIcon className="h-6 w-6 text-neutral-500" />
-              <p className="text-sm">강의 자료에 대해 무엇이든 물어보세요.</p>
-              <p className="text-xs">PDF나 설명에서 텍스트를 드래그하면 그 부분에 대해 물어볼 수도 있어요.</p>
+  return (
+    <div className="flex h-full flex-col bg-neutral-950">
+      <div className="flex shrink-0 items-center gap-2 border-b border-white/[0.06] px-3 py-2">
+        <button
+          onClick={() => setView("list")}
+          className="shrink-0 text-neutral-500 transition-colors hover:text-neutral-200"
+          aria-label="채팅 목록으로"
+          title="채팅 목록으로"
+        >
+          ←
+        </button>
+        {editingTitle ? (
+          <input
+            autoFocus
+            value={titleDraft}
+            onChange={(e) => setTitleDraft(e.target.value)}
+            onBlur={saveRenameThread}
+            onKeyDown={(e) => e.key === "Enter" && saveRenameThread()}
+            className="min-w-0 flex-1 rounded border border-white/10 bg-neutral-900 px-2 py-1 text-sm text-neutral-100 outline-none"
+          />
+        ) : (
+          <button
+            onClick={startRenameThread}
+            disabled={!activeThread}
+            className="min-w-0 flex-1 truncate text-left text-sm font-medium text-neutral-200 hover:underline disabled:no-underline"
+            title="채팅방 이름 바꾸기"
+          >
+            {activeThread ? threadLabel(activeThread) : "새 채팅"}
+          </button>
+        )}
+      </div>
+
+      <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-auto p-4">
+        {messages.length === 0 && (
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-neutral-600">
+            <SparkleIcon className="h-6 w-6 text-neutral-500" />
+            <p className="text-sm">강의 자료에 대해 무엇이든 물어보세요.</p>
+            <p className="text-xs">PDF나 설명에서 텍스트를 드래그하면 그 부분에 대해 물어볼 수도 있어요.</p>
+          </div>
+        )}
+        <div className="flex flex-col gap-4">
+          {messages.map((m, i) => (
+            <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
+              <div className={`max-w-[85%] ${m.role === "user" ? "items-end" : "items-start"} flex flex-col gap-1.5`}>
+                {m.quote && (
+                  <div className="flex items-start gap-1.5 rounded-lg border border-white/[0.08] bg-neutral-900/70 px-2.5 py-1.5 text-xs text-neutral-400">
+                    <span aria-hidden className="shrink-0 leading-4">
+                      ↳
+                    </span>
+                    <span className="line-clamp-3">{m.quote}</span>
+                  </div>
+                )}
+                {m.image && (
+                  // eslint-disable-next-line @next/next/no-img-element -- ephemeral chat attachment, not a static asset
+                  <img src={m.image.dataUrl} alt="첨부 이미지" className="max-h-40 rounded-lg border border-white/[0.08]" />
+                )}
+                {m.content && (
+                  <div
+                    className={
+                      m.role === "user"
+                        ? "rounded-2xl rounded-tr-sm bg-neutral-800 px-3.5 py-2 text-sm text-neutral-100"
+                        : "rounded-2xl rounded-tl-sm border border-white/[0.07] bg-neutral-900/70 px-3.5 py-2 text-sm text-neutral-200"
+                    }
+                  >
+                    {m.role === "assistant" ? <Markdown>{m.content}</Markdown> : m.content}
+                  </div>
+                )}
+                {m.role === "assistant" && m.provider && (
+                  <p className="px-1 text-xs text-neutral-600">
+                    {m.provider} · {m.durationMs}ms
+                  </p>
+                )}
+              </div>
+            </div>
+          ))}
+          {sending && (
+            <div className="flex justify-start">
+              <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-white/[0.07] bg-neutral-900/70 px-3.5 py-2.5">
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-500 [animation-delay:-0.2s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-500 [animation-delay:-0.1s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-500" />
+              </div>
             </div>
           )}
-          <div className="flex flex-col gap-4">
-            {messages.map((m, i) => (
-              <div key={i} className={`flex ${m.role === "user" ? "justify-end" : "justify-start"}`}>
-                <div className={`max-w-[85%] ${m.role === "user" ? "items-end" : "items-start"} flex flex-col gap-1.5`}>
-                  {m.quote && (
-                    <div className="flex items-start gap-1.5 rounded-lg border border-white/[0.08] bg-neutral-900/70 px-2.5 py-1.5 text-xs text-neutral-400">
-                      <span aria-hidden className="shrink-0 leading-4">
-                        ↳
-                      </span>
-                      <span className="line-clamp-3">{m.quote}</span>
-                    </div>
-                  )}
-                  {m.image && (
-                    // eslint-disable-next-line @next/next/no-img-element -- ephemeral chat attachment, not a static asset
-                    <img src={m.image.dataUrl} alt="첨부 이미지" className="max-h-40 rounded-lg border border-white/[0.08]" />
-                  )}
-                  {m.content && (
-                    <div
-                      className={
-                        m.role === "user"
-                          ? "rounded-2xl rounded-tr-sm bg-neutral-800 px-3.5 py-2 text-sm text-neutral-100"
-                          : "rounded-2xl rounded-tl-sm border border-white/[0.07] bg-neutral-900/70 px-3.5 py-2 text-sm text-neutral-200"
-                      }
-                    >
-                      {m.role === "assistant" ? <Markdown>{m.content}</Markdown> : m.content}
-                    </div>
-                  )}
-                  {m.role === "assistant" && m.provider && (
-                    <p className="px-1 text-xs text-neutral-600">
-                      {m.provider} · {m.durationMs}ms
-                    </p>
-                  )}
-                </div>
-              </div>
-            ))}
-            {sending && (
-              <div className="flex justify-start">
-                <div className="flex items-center gap-1.5 rounded-2xl rounded-tl-sm border border-white/[0.07] bg-neutral-900/70 px-3.5 py-2.5">
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-500 [animation-delay:-0.2s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-500 [animation-delay:-0.1s]" />
-                  <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-neutral-500" />
-                </div>
-              </div>
-            )}
-            {error && <p className="text-sm text-red-400">{error}</p>}
-          </div>
-          <div ref={bottomRef} />
+          {error && <p className="text-sm text-red-400">{error}</p>}
         </div>
+        <div ref={bottomRef} />
+      </div>
 
-        <div className="shrink-0 border-t border-white/[0.06] p-3">
-          {quote && (
-            <div className="mb-2 flex items-start gap-2 rounded-xl border border-white/[0.08] bg-neutral-900/70 px-3 py-2 text-xs text-neutral-300">
-              <span aria-hidden className="shrink-0 text-neutral-500 leading-4">
-                ↳
-              </span>
-              <span className="line-clamp-3 flex-1">{quote}</span>
-              <button onClick={onClearQuote} className="shrink-0 text-neutral-500 hover:text-neutral-200" aria-label="인용 지우기">
-                <CloseIcon className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-          {attachment && (
-            <div className="mb-2 flex items-center gap-2 rounded-xl border border-white/[0.08] bg-neutral-900/70 px-2 py-2">
-              {/* eslint-disable-next-line @next/next/no-img-element -- ephemeral local preview, not a static asset */}
-              <img src={attachment.dataUrl} alt="첨부 미리보기" className="h-10 w-10 rounded-lg object-cover" />
-              <span className="flex-1 text-xs text-neutral-400">이미지 첨부됨</span>
-              <button
-                onClick={() => setAttachment(null)}
-                className="shrink-0 text-neutral-500 hover:text-neutral-200"
-                aria-label="첨부 지우기"
-              >
-                <CloseIcon className="h-3.5 w-3.5" />
-              </button>
-            </div>
-          )}
-          <div className="flex items-end gap-2">
-            <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePickImage} className="hidden" />
-            <button
-              onClick={() => fileInputRef.current?.click()}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-white/[0.06] hover:text-neutral-200"
-              aria-label="이미지 첨부"
-              title="이미지 첨부"
-            >
-              <ImageIcon className="h-4.5 w-4.5" />
-            </button>
-            <textarea
-              value={input}
-              onChange={(e) => setInput(e.target.value)}
-              onKeyDown={(e) => {
-                // For IME input (Korean etc.), the Enter that commits the
-                // composition's last character updates the textarea's DOM
-                // value synchronously before this handler runs, but React's
-                // `input` state (from the composition's own onChange) can
-                // still be one render behind. Read the live DOM value instead
-                // of `input` so that trailing character is never dropped from
-                // the sent text or left stranded in the box afterward.
-                if (e.key === "Enter" && !e.shiftKey) {
-                  e.preventDefault();
-                  handleSend(e.currentTarget.value);
-                }
-              }}
-              rows={1}
-              placeholder="AI 튜터에게 무엇이든 물어보세요!"
-              className="max-h-32 flex-1 resize-none rounded-xl border border-white/[0.08] bg-neutral-900 px-3 py-2 text-sm text-neutral-200 outline-none placeholder:text-neutral-600 focus:border-white/20"
-            />
-            <button
-              onClick={() => handleSend()}
-              disabled={(!input.trim() && !attachment) || sending}
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-neutral-900 transition-colors hover:bg-neutral-200 disabled:opacity-30"
-              aria-label="보내기"
-            >
-              <SendIcon className="h-4 w-4" />
+      <div className="shrink-0 border-t border-white/[0.06] p-3">
+        {quote && (
+          <div className="mb-2 flex items-start gap-2 rounded-xl border border-white/[0.08] bg-neutral-900/70 px-3 py-2 text-xs text-neutral-300">
+            <span aria-hidden className="shrink-0 text-neutral-500 leading-4">
+              ↳
+            </span>
+            <span className="line-clamp-3 flex-1">{quote}</span>
+            <button onClick={onClearQuote} className="shrink-0 text-neutral-500 hover:text-neutral-200" aria-label="인용 지우기">
+              <CloseIcon className="h-3.5 w-3.5" />
             </button>
           </div>
+        )}
+        {attachment && (
+          <div className="mb-2 flex items-center gap-2 rounded-xl border border-white/[0.08] bg-neutral-900/70 px-2 py-2">
+            {/* eslint-disable-next-line @next/next/no-img-element -- ephemeral local preview, not a static asset */}
+            <img src={attachment.dataUrl} alt="첨부 미리보기" className="h-10 w-10 rounded-lg object-cover" />
+            <span className="flex-1 text-xs text-neutral-400">이미지 첨부됨</span>
+            <button
+              onClick={() => setAttachment(null)}
+              className="shrink-0 text-neutral-500 hover:text-neutral-200"
+              aria-label="첨부 지우기"
+            >
+              <CloseIcon className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
+        <div className="flex items-end gap-2">
+          <input ref={fileInputRef} type="file" accept="image/*" onChange={handlePickImage} className="hidden" />
+          <button
+            onClick={() => fileInputRef.current?.click()}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-neutral-400 transition-colors hover:bg-white/[0.06] hover:text-neutral-200"
+            aria-label="이미지 첨부"
+            title="이미지 첨부"
+          >
+            <ImageIcon className="h-4.5 w-4.5" />
+          </button>
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              // For IME input (Korean etc.), the Enter that commits the
+              // composition's last character updates the textarea's DOM
+              // value synchronously before this handler runs, but React's
+              // `input` state (from the composition's own onChange) can
+              // still be one render behind. Read the live DOM value instead
+              // of `input` so that trailing character is never dropped from
+              // the sent text or left stranded in the box afterward.
+              if (e.key === "Enter" && !e.shiftKey) {
+                e.preventDefault();
+                handleSend(e.currentTarget.value);
+              }
+            }}
+            rows={1}
+            placeholder="AI 튜터에게 무엇이든 물어보세요!"
+            className="max-h-32 flex-1 resize-none rounded-xl border border-white/[0.08] bg-neutral-900 px-3 py-2 text-sm text-neutral-200 outline-none placeholder:text-neutral-600 focus:border-white/20"
+          />
+          <button
+            onClick={() => handleSend()}
+            disabled={(!input.trim() && !attachment) || sending}
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-neutral-900 transition-colors hover:bg-neutral-200 disabled:opacity-30"
+            aria-label="보내기"
+          >
+            <SendIcon className="h-4 w-4" />
+          </button>
         </div>
       </div>
     </div>
