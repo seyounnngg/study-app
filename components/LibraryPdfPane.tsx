@@ -90,11 +90,28 @@ function LazyPage({
 // the real page size (fetched from page 1) arrives.
 const FALLBACK_PAGE_SIZE = { width: 612, height: 792 };
 
+const MIN_SCALE = 0.5;
+const MAX_SCALE = 2.5;
+function clampScale(s: number) {
+  return Math.min(MAX_SCALE, Math.max(MIN_SCALE, s));
+}
+
+function touchDistance(touches: TouchList) {
+  const [a, b] = [touches[0], touches[1]];
+  return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+}
+
 export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPaneProps) {
   const [scale, setScale] = useState(1.1);
   const [numPages, setNumPages] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
+  const [editingPage, setEditingPage] = useState(false);
+  const [pageDraft, setPageDraft] = useState("");
+  // Distance between the two touch points at the start of a pinch, so each
+  // touchmove can scale relative to how much closer/further apart they've
+  // gotten since — not since the whole gesture began.
+  const pinchStartRef = useRef<number | null>(null);
   // Presentation-style PDFs are usually landscape, not portrait — sizing
   // not-yet-rendered pages' placeholders off the real page 1 dimensions
   // (instead of assuming Letter portrait) keeps scroll offsets accurate,
@@ -109,6 +126,64 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
     if (!scrollTarget) return;
     pageRefs.current[scrollTarget.pageNumber]?.scrollIntoView({ behavior: "smooth", block: "start" });
   }, [scrollTarget]);
+
+  // Trackpad pinch arrives as a ctrlKey wheel event (the browser's own
+  // gesture-to-wheel translation); touchscreen pinch arrives as real
+  // multi-touch events. Both need a non-passive listener to preventDefault
+  // the browser's native page-zoom/scroll, which React's onWheel/onTouchMove
+  // props can't guarantee, so this is wired up manually.
+  useEffect(() => {
+    const el = scrollContainerRef.current;
+    if (!el) return;
+
+    function handleWheel(e: WheelEvent) {
+      if (!e.ctrlKey) return;
+      e.preventDefault();
+      setScale((s) => clampScale(s * (1 - e.deltaY * 0.01)));
+    }
+
+    function handleTouchStart(e: TouchEvent) {
+      if (e.touches.length === 2) pinchStartRef.current = touchDistance(e.touches);
+    }
+
+    function handleTouchMove(e: TouchEvent) {
+      if (e.touches.length !== 2 || pinchStartRef.current === null) return;
+      const start = pinchStartRef.current;
+      e.preventDefault();
+      const distance = touchDistance(e.touches);
+      setScale((s) => clampScale(s * (distance / start)));
+      pinchStartRef.current = distance;
+    }
+
+    function handleTouchEnd(e: TouchEvent) {
+      if (e.touches.length < 2) pinchStartRef.current = null;
+    }
+
+    el.addEventListener("wheel", handleWheel, { passive: false });
+    el.addEventListener("touchstart", handleTouchStart, { passive: false });
+    el.addEventListener("touchmove", handleTouchMove, { passive: false });
+    el.addEventListener("touchend", handleTouchEnd);
+    return () => {
+      el.removeEventListener("wheel", handleWheel);
+      el.removeEventListener("touchstart", handleTouchStart);
+      el.removeEventListener("touchmove", handleTouchMove);
+      el.removeEventListener("touchend", handleTouchEnd);
+    };
+  }, []);
+
+  function startEditPage() {
+    if (!numPages) return;
+    setPageDraft(String(currentPage));
+    setEditingPage(true);
+  }
+
+  function commitPageJump() {
+    setEditingPage(false);
+    const n = Number.parseInt(pageDraft, 10);
+    if (!numPages || !Number.isFinite(n)) return;
+    const target = Math.min(numPages, Math.max(1, n));
+    pageRefs.current[target]?.scrollIntoView({ behavior: "smooth", block: "start" });
+  }
 
   // Tracks which page is most visible in the scroll container to show a
   // "N of total" indicator — a single shared observer over every page
@@ -146,13 +221,33 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
     <div className="flex h-full flex-col bg-neutral-950">
       <div className="flex shrink-0 items-center justify-center gap-3 border-b border-neutral-800 px-3 py-1.5 text-sm text-neutral-300">
         {numPages && (
-          <span className="tabular-nums text-neutral-400">
-            {currentPage} of {numPages}
+          <span className="flex items-center gap-1 tabular-nums text-neutral-400">
+            {editingPage ? (
+              <input
+                autoFocus
+                type="text"
+                inputMode="numeric"
+                value={pageDraft}
+                onChange={(e) => setPageDraft(e.target.value)}
+                onFocus={(e) => e.target.select()}
+                onBlur={commitPageJump}
+                onKeyDown={(e) => {
+                  if (e.key === "Enter") commitPageJump();
+                  if (e.key === "Escape") setEditingPage(false);
+                }}
+                className="w-8 rounded border border-neutral-700 bg-neutral-900 px-1 text-center text-neutral-100 outline-none"
+              />
+            ) : (
+              <button onClick={startEditPage} className="rounded px-1 hover:bg-neutral-800 hover:text-neutral-100" title="페이지로 이동">
+                {currentPage}
+              </button>
+            )}
+            <span>of {numPages}</span>
           </span>
         )}
         <span className="text-neutral-700">|</span>
         <button
-          onClick={() => setScale((s) => Math.max(0.5, Math.round((s - 0.1) * 10) / 10))}
+          onClick={() => setScale((s) => clampScale(Math.round((s - 0.1) * 10) / 10))}
           className="rounded px-2 py-0.5 hover:bg-neutral-800"
           aria-label="축소"
         >
@@ -160,7 +255,7 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
         </button>
         <span className="w-12 text-center tabular-nums">{Math.round(scale * 100)}%</span>
         <button
-          onClick={() => setScale((s) => Math.min(2.5, Math.round((s + 0.1) * 10) / 10))}
+          onClick={() => setScale((s) => clampScale(Math.round((s + 0.1) * 10) / 10))}
           className="rounded px-2 py-0.5 hover:bg-neutral-800"
           aria-label="확대"
         >
