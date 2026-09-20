@@ -45,3 +45,14 @@ body {
   background: rgba(255, 255, 255, 0.14);
   background-clip: padding-box;
 }
+
+/* Search hits inside the PDF text layer (see LibraryPdfPane). The layer's own
+   text is transparent, so only the background shows through over the canvas. */
+.textLayer mark {
+  background: rgba(250, 204, 21, 0.45);
+  color: transparent;
+  border-radius: 2px;
+}
+.textLayer mark.pdf-mark-active {
+  background: rgba(249, 115, 22, 0.7);
+}
