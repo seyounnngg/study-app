@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Markdown from "@/components/Markdown";
 import { SparkleIcon } from "@/components/icons";
 import type { ConceptsData } from "@/lib/library/types";
 
@@ -37,20 +38,25 @@ function ConceptCard({
   onJumpToPage: (n: number) => void;
 }) {
   return (
-    <section className="flex flex-col gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 p-4">
-      <div className="flex items-center gap-2">
+    // The AI copies markdown/LaTeX straight from the translated slides into
+    // these fields (tables, `$…$` math, **bold**), so they go through the
+    // same Markdown renderer as the 설명 tab instead of being printed raw.
+    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-neutral-800 bg-neutral-900/60 p-4">
+      <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-medium text-neutral-100">{concept.title}</h3>
         <PageBadges pages={concept.pages} onJumpToPage={onJumpToPage} />
       </div>
 
-      {concept.body && <p className="text-sm text-neutral-300">{concept.body}</p>}
+      {concept.body && <Markdown>{concept.body}</Markdown>}
 
       {concept.keyPoints.length > 0 && (
         <div>
           <p className="mb-1 text-xs font-medium text-neutral-500">핵심 포인트</p>
-          <ul className="list-disc space-y-0.5 pl-4 text-sm text-neutral-300">
+          <ul className="list-disc space-y-0.5 pl-4 text-sm text-neutral-300 marker:text-neutral-600">
             {concept.keyPoints.map((point, i) => (
-              <li key={i}>{point}</li>
+              <li key={i} className="[&_p]:my-0">
+                <Markdown>{point}</Markdown>
+              </li>
             ))}
           </ul>
         </div>
@@ -59,14 +65,14 @@ function ConceptCard({
       {concept.example && (
         <div>
           <p className="mb-1 text-xs font-medium text-neutral-500">예시</p>
-          <p className="text-sm text-neutral-300">{concept.example}</p>
+          <Markdown>{concept.example}</Markdown>
         </div>
       )}
 
       {concept.misconception && (
         <div>
           <p className="mb-1 text-xs font-medium text-neutral-500">자주 혼동되는 점</p>
-          <p className="text-sm text-neutral-300">{concept.misconception}</p>
+          <Markdown>{concept.misconception}</Markdown>
         </div>
       )}
     </section>

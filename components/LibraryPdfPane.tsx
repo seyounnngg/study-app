@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
+import { SearchIcon, CloseIcon } from "@/components/icons";
 import "react-pdf/dist/Page/TextLayer.css";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
@@ -21,16 +22,20 @@ interface LibraryPdfPaneProps {
 // 44-page test PDF and hangs the tab. Only render a page once its wrapper
 // scrolls near the viewport; keep it rendered once it has (no unmounting on
 // scroll-away — that's a cheap, sufficient fix at this document-size scale).
+type TextRenderer = (item: { str: string; pageNumber: number; itemIndex: number }) => string;
+
 function LazyPage({
   pageNumber,
   scale,
   placeholderSize,
   registerRef,
+  textRenderer,
 }: {
   pageNumber: number;
   scale: number;
   placeholderSize: { width: number; height: number };
   registerRef: (pageNumber: number, el: HTMLDivElement | null) => void;
+  textRenderer?: TextRenderer;
 }) {
   const [visible, setVisible] = useState(false);
   const elRef = useRef<HTMLDivElement | null>(null);
@@ -74,6 +79,7 @@ function LazyPage({
           scale={scale}
           renderAnnotationLayer={false}
           renderTextLayer={true}
+          customTextRenderer={textRenderer}
           className="shadow-lg"
         />
       ) : (
@@ -101,6 +107,29 @@ function touchDistance(touches: TouchList) {
   return Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
 }
 
+type PdfDoc = Parameters<NonNullable<ComponentProps<typeof Document>["onLoadSuccess"]>>[0];
+
+interface SearchMatch {
+  page: number;
+  itemIndex: number;
+  k: number;
+}
+
+function findOccurrences(haystack: string, needle: string): number[] {
+  const hits: number[] = [];
+  let from = 0;
+  for (;;) {
+    const i = haystack.indexOf(needle, from);
+    if (i === -1) return hits;
+    hits.push(i);
+    from = i + needle.length;
+  }
+}
+
+function escapeHtml(s: string) {
+  return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+}
+
 export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPaneProps) {
   const [scale, setScale] = useState(1.1);
   const [numPages, setNumPages] = useState<number | null>(null);
@@ -112,6 +141,16 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
   // touchmove can scale relative to how much closer/further apart they've
   // gotten since — not since the whole gesture began.
   const pinchStartRef = useRef<number | null>(null);
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [activeIdx, setActiveIdx] = useState(0);
+  // Bumped on every next/prev/typing action so the scroll-to-match effect
+  // re-runs even when the active match itself didn't change (e.g. a single hit).
+  const [jumpNonce, setJumpNonce] = useState(0);
+  // Per page, the text of each pdf.js text item (indexed like the text layer's
+  // itemIndex) — extracted once, the first time search is opened.
+  const [pageTexts, setPageTexts] = useState<string[][] | null>(null);
+  const pdfRef = useRef<PdfDoc | null>(null);
   // Presentation-style PDFs are usually landscape, not portrait — sizing
   // not-yet-rendered pages' placeholders off the real page 1 dimensions
   // (instead of assuming Letter portrait) keeps scroll offsets accurate,
@@ -170,6 +209,92 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
       el.removeEventListener("touchend", handleTouchEnd);
     };
   }, []);
+
+  const termLower = query.trim().toLowerCase();
+
+  const matches = useMemo<SearchMatch[]>(() => {
+    if (!searchOpen || !termLower || !pageTexts) return [];
+    const found: SearchMatch[] = [];
+    pageTexts.forEach((items, pageIdx) => {
+      items.forEach((str, itemIndex) => {
+        findOccurrences(str.toLowerCase(), termLower).forEach((_, k) => {
+          found.push({ page: pageIdx + 1, itemIndex, k });
+        });
+      });
+    });
+    return found;
+  }, [searchOpen, termLower, pageTexts]);
+
+  const active = matches.length > 0 ? matches[Math.min(activeIdx, matches.length - 1)] : null;
+  const activePage = active?.page;
+  const activeItem = active?.itemIndex;
+  const activeK = active?.k;
+  const hasMatches = matches.length > 0;
+
+  // Passed to every rendered page's text layer so hits get wrapped in <mark>;
+  // undefined (no re-render of any text layer) whenever search isn't in use.
+  const textRenderer = useMemo<TextRenderer | undefined>(() => {
+    if (!searchOpen || !termLower || !hasMatches) return undefined;
+    return ({ str, pageNumber, itemIndex }) => {
+      const hits = findOccurrences(str.toLowerCase(), termLower);
+      if (hits.length === 0) return escapeHtml(str);
+      let html = "";
+      let last = 0;
+      hits.forEach((start, k) => {
+        const end = start + termLower.length;
+        const isActive = pageNumber === activePage && itemIndex === activeItem && k === activeK;
+        html += `${escapeHtml(str.slice(last, start))}<mark class="${isActive ? "pdf-mark-active" : ""}" data-item="${itemIndex}" data-k="${k}">${escapeHtml(str.slice(start, end))}</mark>`;
+        last = end;
+      });
+      return html + escapeHtml(str.slice(last));
+    };
+  }, [searchOpen, termLower, hasMatches, activePage, activeItem, activeK]);
+
+  // Pages render lazily, so the target page's text layer (and its <mark>)
+  // may not exist yet: bring the page into view first, then keep looking for
+  // the active mark until it shows up and center it.
+  useEffect(() => {
+    if (!searchOpen || activePage === undefined) return;
+    const pageEl = pageRefs.current[activePage];
+    if (!pageEl) return;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let tries = 0;
+    const seek = () => {
+      const mark = pageEl.querySelector(`mark.pdf-mark-active[data-item="${activeItem}"][data-k="${activeK}"]`);
+      if (mark) {
+        mark.scrollIntoView({ block: "center", inline: "center" });
+        return;
+      }
+      if (tries === 0) pageEl.scrollIntoView({ block: "start" });
+      if (++tries < 40) timer = setTimeout(seek, 100);
+    };
+    seek();
+    return () => clearTimeout(timer);
+  }, [searchOpen, activePage, activeItem, activeK, jumpNonce]);
+
+  function toggleSearch() {
+    if (searchOpen) {
+      setSearchOpen(false);
+      return;
+    }
+    setSearchOpen(true);
+    const pdf = pdfRef.current;
+    if (pageTexts || !pdf) return;
+    Promise.all(
+      Array.from({ length: pdf.numPages }, async (_, i) => {
+        const content = await (await pdf.getPage(i + 1)).getTextContent();
+        return content.items.map((item) => ("str" in item ? item.str : ""));
+      }),
+    )
+      .then(setPageTexts)
+      .catch(() => setPageTexts([]));
+  }
+
+  function stepMatch(delta: number) {
+    if (matches.length === 0) return;
+    setActiveIdx((i) => (Math.min(i, matches.length - 1) + delta + matches.length) % matches.length);
+    setJumpNonce((n) => n + 1);
+  }
 
   function startEditPage() {
     if (!numPages) return;
@@ -261,7 +386,70 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
         >
           +
         </button>
+        <span className="text-neutral-700">|</span>
+        <button
+          onClick={toggleSearch}
+          className={`rounded p-1 hover:bg-neutral-800 ${searchOpen ? "bg-neutral-800 text-neutral-100" : ""}`}
+          aria-label="PDF에서 찾기"
+          title="PDF에서 찾기"
+        >
+          <SearchIcon className="h-4 w-4" />
+        </button>
       </div>
+      {searchOpen && (
+        <div className="flex shrink-0 items-center gap-2 border-b border-neutral-800 px-3 py-1.5 text-sm">
+          <input
+            autoFocus
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value);
+              setActiveIdx(0);
+              setJumpNonce((n) => n + 1);
+            }}
+            onKeyDown={(e) => {
+              if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                stepMatch(e.shiftKey ? -1 : 1);
+              }
+              if (e.key === "Escape") setSearchOpen(false);
+            }}
+            placeholder="PDF에서 찾기"
+            className="min-w-0 flex-1 rounded border border-neutral-700 bg-neutral-900 px-2 py-1 text-neutral-100 outline-none placeholder:text-neutral-600 focus:border-neutral-500"
+          />
+          <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-neutral-500">
+            {!termLower
+              ? ""
+              : !pageTexts
+                ? "준비 중..."
+                : hasMatches
+                  ? `${Math.min(activeIdx, matches.length - 1) + 1} / ${matches.length}`
+                  : "결과 없음"}
+          </span>
+          <button
+            onClick={() => stepMatch(-1)}
+            disabled={!hasMatches}
+            className="shrink-0 rounded px-1.5 py-0.5 text-neutral-400 hover:bg-neutral-800 disabled:opacity-30"
+            aria-label="이전 결과"
+          >
+            ↑
+          </button>
+          <button
+            onClick={() => stepMatch(1)}
+            disabled={!hasMatches}
+            className="shrink-0 rounded px-1.5 py-0.5 text-neutral-400 hover:bg-neutral-800 disabled:opacity-30"
+            aria-label="다음 결과"
+          >
+            ↓
+          </button>
+          <button
+            onClick={() => setSearchOpen(false)}
+            className="shrink-0 rounded p-1 text-neutral-500 hover:bg-neutral-800 hover:text-neutral-200"
+            aria-label="검색 닫기"
+          >
+            <CloseIcon className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
       <div ref={scrollContainerRef} className="flex-1 overflow-auto">
         <div className="flex flex-col gap-4 p-4">
           {loadError ? (
@@ -270,6 +458,7 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
             <Document
               file={fileUrl}
               onLoadSuccess={(pdf) => {
+                pdfRef.current = pdf;
                 setNumPages(pdf.numPages);
                 pdf.getPage(1).then((page) => {
                   const viewport = page.getViewport({ scale: 1 });
@@ -286,6 +475,7 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
                     pageNumber={pageNumber}
                     scale={scale}
                     placeholderSize={pageSize}
+                    textRenderer={textRenderer}
                     registerRef={(n, el) => {
                       pageRefs.current[n] = el;
                     }}
