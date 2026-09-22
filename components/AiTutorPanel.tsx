@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Markdown from "@/components/Markdown";
-import { SparkleIcon, SendIcon, CloseIcon, ImageIcon, PlusIcon } from "@/components/icons";
+import { SparkleIcon, SendIcon, CloseIcon, ImageIcon, PlusIcon, TrashIcon } from "@/components/icons";
 import type { TutorAttachment, TutorMessage, TutorThread } from "@/lib/library/types";
 
 interface AiTutorPanelProps {
@@ -116,6 +116,20 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
     setView("chat");
   }
 
+  function handleDeleteThread(id: string) {
+    if (!confirm("이 채팅방을 삭제할까요? 대화 내용이 모두 사라져요.")) return;
+    const next = threads.filter((t) => t.id !== id);
+    setThreads(next);
+    // Calling onThreadsChange (which updates DocumentViewer's own state)
+    // from inside a setThreads updater would update another component while
+    // this one is rendering — do it here instead, as a plain side effect.
+    if (!id.startsWith(TEMP_PREFIX)) onThreadsChange(next);
+    if (id === activeThreadId) setActiveThreadId(null);
+    if (!id.startsWith(TEMP_PREFIX)) {
+      fetch(`/api/library/documents/${docId}/tutor/threads/${id}`, { method: "DELETE" }).catch(() => {});
+    }
+  }
+
   function handleNewChat() {
     setError(null);
     setAttachment(null);
@@ -145,13 +159,11 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
     const title = titleDraft.trim();
     if (!title || title === activeThread.title) return;
     const targetId = activeThread.id;
-    setThreads((prev) => {
-      const idx = prev.findIndex((t) => t.id === targetId);
-      if (idx === -1) return prev;
-      const updated = prev.map((t, i) => (i === idx ? { ...t, title } : t));
-      if (!targetId.startsWith(TEMP_PREFIX)) onThreadsChange(updated);
-      return updated;
-    });
+    const idx = threads.findIndex((t) => t.id === targetId);
+    if (idx === -1) return;
+    const updated = threads.map((t, i) => (i === idx ? { ...t, title } : t));
+    setThreads(updated);
+    if (!targetId.startsWith(TEMP_PREFIX)) onThreadsChange(updated);
     if (!targetId.startsWith(TEMP_PREFIX)) {
       fetch(`/api/library/documents/${docId}/tutor/threads/${targetId}`, {
         method: "PATCH",
@@ -235,6 +247,14 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
       };
       const realThreadId: string = data.threadId ?? draftId;
 
+      // Computed against `prev` (the updater form) rather than the `threads`
+      // closure, since another send or a thread switch could have changed
+      // state while this request was in flight. The updater itself runs
+      // synchronously, so `notifyList` is populated before setThreads
+      // returns — letting onThreadsChange be called as a plain statement
+      // afterward instead of from inside the updater, which would otherwise
+      // update DocumentViewer's state while this component is rendering.
+      let notifyList: TutorThread[] | null = null;
       setThreads((prev) => {
         const idx = prev.findIndex((t) => t.id === draftId);
         const finalMessages = [...nextMessages, assistantMessage];
@@ -246,9 +266,10 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
           messages: finalMessages,
         };
         const updatedList = idx === -1 ? [finalThread, ...prev] : prev.map((t, i) => (i === idx ? finalThread : t));
-        onThreadsChange(updatedList);
+        notifyList = updatedList;
         return updatedList;
       });
+      if (notifyList) onThreadsChange(notifyList);
       setActiveThreadId(realThreadId);
     } catch (err) {
       setError(err instanceof Error ? err.message : String(err));
@@ -282,13 +303,22 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
             <p className="px-2 py-6 text-center text-xs text-neutral-600">아직 채팅방이 없어요.</p>
           ) : (
             sortedThreads.map((t) => (
-              <button
-                key={t.id}
-                onClick={() => handleSelectThread(t.id)}
-                className="mb-1 block w-full truncate rounded-lg px-3 py-2 text-left text-sm text-neutral-300 transition-colors hover:bg-white/[0.06]"
-              >
-                {threadLabel(t)}
-              </button>
+              <div key={t.id} className="mb-1 flex items-center rounded-lg hover:bg-white/[0.06]">
+                <button
+                  onClick={() => handleSelectThread(t.id)}
+                  className="min-w-0 flex-1 truncate px-3 py-2 text-left text-sm text-neutral-300"
+                >
+                  {threadLabel(t)}
+                </button>
+                <button
+                  onClick={() => handleDeleteThread(t.id)}
+                  className="mr-1 shrink-0 rounded p-1.5 text-neutral-600 transition-colors hover:text-red-400"
+                  aria-label="채팅방 삭제"
+                  title="채팅방 삭제"
+                >
+                  <TrashIcon className="h-3.5 w-3.5" />
+                </button>
+              </div>
             ))
           )}
         </div>

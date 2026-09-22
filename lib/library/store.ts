@@ -330,6 +330,14 @@ export async function renameTutorThread(docId: string, threadId: string, title: 
   });
 }
 
+export async function deleteTutorThread(docId: string, threadId: string): Promise<void> {
+  return withDocLock(docId, async () => {
+    const threads = await readTutorThreads(docId);
+    const next = threads.filter((t) => t.id !== threadId);
+    await writeJson(documentTutorPath(docId), next);
+  });
+}
+
 export async function appendTutorMessages(docId: string, threadId: string, newMessages: TutorMessage[]): Promise<TutorThread> {
   return withDocLock(docId, async () => {
     const threads = await readTutorThreads(docId);

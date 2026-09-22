@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { renameTutorThread } from "@/lib/library/store";
+import { deleteTutorThread, renameTutorThread } from "@/lib/library/store";
 
 export async function PATCH(
   request: Request,
@@ -19,4 +19,13 @@ export async function PATCH(
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 404 });
   }
+}
+
+export async function DELETE(
+  _request: Request,
+  ctx: RouteContext<"/api/library/documents/[docId]/tutor/threads/[threadId]">,
+) {
+  const { docId, threadId } = await ctx.params;
+  await deleteTutorThread(docId, threadId);
+  return NextResponse.json({ ok: true });
 }
