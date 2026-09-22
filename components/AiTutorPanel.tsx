@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import Markdown from "@/components/Markdown";
 import { SparkleIcon, SendIcon, CloseIcon, ImageIcon, PlusIcon } from "@/components/icons";
 import type { TutorAttachment, TutorMessage, TutorThread } from "@/lib/library/types";
@@ -70,17 +70,31 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
     shouldAutoScrollRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
   }
 
+  // Opening a thread should always land on its latest message instantly,
+  // like any normal chat app — whether that's switching to a different
+  // thread, or coming back from the list view to the *same* one (reselecting
+  // an already-active thread doesn't change activeThreadId, so `view` has to
+  // be a dependency too, or re-entering it wouldn't re-trigger this).
+  // useLayoutEffect (not useEffect) so this runs before the browser paints —
+  // no flash of the top of the conversation — and, since React always runs
+  // every layout effect before any passive effect in the same commit, before
+  // the "smooth-follow a new message" effect below regardless of declaration
+  // order.
+  useLayoutEffect(() => {
+    if (view !== "chat") return;
+    shouldAutoScrollRef.current = true;
+    bottomRef.current?.scrollIntoView({ behavior: "auto" });
+  }, [activeThreadId, view]);
+
+  // A new message arriving while the thread is already open: only follow it
+  // down if the user was already at the bottom, so reading back through
+  // history doesn't get yanked away — and animate, since this is a live
+  // update, not "opening a conversation".
   useEffect(() => {
     if (shouldAutoScrollRef.current) {
       bottomRef.current?.scrollIntoView({ behavior: "smooth" });
     }
   }, [messages, sending]);
-
-  // Switching threads should always land on that thread's latest message,
-  // not preserve whatever scroll intent the previously active thread had.
-  useEffect(() => {
-    shouldAutoScrollRef.current = true;
-  }, [activeThreadId]);
 
   // A quote sent in from selecting text in the document should always drop
   // the user straight into composing a question, even if they were sitting
