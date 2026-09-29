@@ -31,6 +31,22 @@ interface ParsedSection {
   translatedText: string;
 }
 
+// Some providers (Gemini) indent the whole block uniformly, which would
+// otherwise stop TITLE:/body lines from matching at the start of a line.
+// The block's own leading `.trim()` (below) already strips that shift from
+// line 0 (PAGES:) alone, so only lines *after* it need dedenting here —
+// computing the shared minimum indent and stripping just that (rather than
+// all leading whitespace from every line) removes a uniform provider-added
+// shift while keeping nested bullets nested, since a sub-bullet's *extra*
+// indentation relative to its parent survives.
+function dedentBody(lines: string[]): string[] {
+  if (lines.length <= 1) return lines;
+  const body = lines.slice(1);
+  const indents = body.filter((l) => l.trim().length > 0).map((l) => l.match(/^[ \t]*/)?.[0].length ?? 0);
+  const minIndent = indents.length > 0 ? Math.min(...indents) : 0;
+  return [lines[0], ...body.map((l) => l.slice(minIndent))];
+}
+
 export function parseBatchResponse(raw: string, expectedPages: number[]): ParsedSection[] | null {
   const blocks = raw
     .split("===SECTION===")
@@ -40,9 +56,7 @@ export function parseBatchResponse(raw: string, expectedPages: number[]): Parsed
 
   const sections: ParsedSection[] = [];
   for (const block of blocks) {
-    // Some providers (Gemini) indent every line of the response uniformly;
-    // strip that per-line so PAGES:/TITLE: still match at line start.
-    const lines = block.split("\n").map((l) => l.replace(/^[ \t]+/, ""));
+    const lines = dedentBody(block.split("\n"));
     const pagesMatch = lines[0]?.match(/^PAGES:\s*(.+)$/i);
     if (!pagesMatch) return null;
 
