@@ -121,6 +121,32 @@ export function conceptsPrompt(sections: ConceptSourceSection[]): string {
   ].join("\n");
 }
 
+export function singleConceptPrompt(params: { title: string; pages: number[]; sections: ConceptSourceSection[] }): string {
+  const body = params.sections
+    .map((s) => `--- PAGES ${s.pages.join(",")}${s.title ? ` : ${s.title}` : ""} ---\n${s.translatedText}`)
+    .join("\n\n");
+
+  return [
+    "다음은 대학 강의자료 PDF의 일부를 한국어로 번역한 내용입니다.",
+    `이 자료에서 "${params.title}" 개념 하나만 학생이 시험 대비로 정리하기 좋게 다시 작성하세요. 이 개념이 등장하는 페이지는 ${params.pages.join(", ")}입니다.`,
+    "아래 형식 그대로 개념 블록 하나만 출력하세요 (해당 없는 항목은 줄 자체를 생략해도 됩니다). 서두나 다른 설명은 쓰지 마세요.",
+    "수식은 $...$ 형식의 LaTeX로 쓰고, 표 안에서 <br> 같은 HTML 태그는 쓰지 마세요.",
+    "",
+    "===CONCEPT===",
+    `PAGES: ${params.pages.join(",")}`,
+    `TITLE: ${params.title}`,
+    "BODY: <이 개념이 무엇인지 설명하는 한 문단 (정의)>",
+    "POINTS:",
+    "- <핵심 포인트 1>",
+    "- <핵심 포인트 2>",
+    "EXAMPLE: <이해를 돕는 구체적인 예시 한 문단>",
+    "MISCONCEPTION: <학생들이 자주 혼동하거나 오해하는 점 한 문단>",
+    "",
+    "--- 원문(번역) ---",
+    body,
+  ].join("\n");
+}
+
 export interface TutorHistoryTurn {
   role: "user" | "assistant";
   content: string;

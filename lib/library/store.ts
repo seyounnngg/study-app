@@ -4,6 +4,7 @@ import fs from "node:fs/promises";
 import { config } from "@/lib/config";
 import { extractPages } from "@/lib/pdf/extractPages";
 import type {
+  Concept,
   ConceptsData,
   DocumentDetail,
   DocumentMeta,
@@ -265,6 +266,28 @@ export async function appendSections(docId: string, newSections: Section[]): Pro
     if (!(await getDocumentMeta(docId))) return;
     const current = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
     await writeJson(documentSectionsPath(docId), [...current, ...newSections]);
+  });
+}
+
+export async function replaceSection(docId: string, sectionId: string, replacement: Section): Promise<void> {
+  return withDocLock(docId, async () => {
+    if (!(await getDocumentMeta(docId))) return;
+    const sections = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
+    const idx = sections.findIndex((s) => s.id === sectionId);
+    if (idx === -1) throw new Error(`섹션을 찾을 수 없습니다: ${sectionId}`);
+    sections[idx] = replacement;
+    await writeJson(documentSectionsPath(docId), sections);
+  });
+}
+
+export async function replaceConcept(docId: string, conceptId: string, replacement: Concept): Promise<void> {
+  return withDocLock(docId, async () => {
+    if (!(await getDocumentMeta(docId))) return;
+    const data = await readJson<ConceptsData>(documentConceptsPath(docId));
+    const idx = data?.concepts.findIndex((c) => c.id === conceptId) ?? -1;
+    if (!data || idx === -1) throw new Error(`개념을 찾을 수 없습니다: ${conceptId}`);
+    data.concepts[idx] = replacement;
+    await writeJson(documentConceptsPath(docId), data);
   });
 }
 

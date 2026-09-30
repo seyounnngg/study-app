@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Markdown from "@/components/Markdown";
+import RegenerateButton from "@/components/RegenerateButton";
 import { SparkleIcon } from "@/components/icons";
 import type { ConceptsData } from "@/lib/library/types";
 
@@ -12,6 +13,7 @@ interface ConceptsPanelProps {
   error: string | null;
   onGenerate: () => void;
   onJumpToPage: (pageNumber: number) => void;
+  onConceptReplaced: (concept: ConceptsData["concepts"][number]) => void;
 }
 
 function PageBadges({ pages, onJumpToPage }: { pages: number[]; onJumpToPage: (n: number) => void }) {
@@ -31,12 +33,33 @@ function PageBadges({ pages, onJumpToPage }: { pages: number[]; onJumpToPage: (n
 }
 
 function ConceptCard({
+  docId,
   concept,
   onJumpToPage,
+  onConceptReplaced,
 }: {
+  docId: string;
   concept: ConceptsData["concepts"][number];
   onJumpToPage: (n: number) => void;
+  onConceptReplaced: (concept: ConceptsData["concepts"][number]) => void;
 }) {
+  const [regenerating, setRegenerating] = useState(false);
+  const [regenError, setRegenError] = useState<string | null>(null);
+
+  function handleRegenerate() {
+    if (regenerating) return;
+    setRegenerating(true);
+    setRegenError(null);
+    fetch(`/api/library/documents/${docId}/concepts/${concept.id}`, { method: "POST" })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "다시 생성에 실패했습니다.");
+        onConceptReplaced(data.concept);
+      })
+      .catch((err) => setRegenError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setRegenerating(false));
+  }
+
   return (
     // The AI copies markdown/LaTeX straight from the translated slides into
     // these fields (tables, `$…$` math, **bold**), so they go through the
@@ -45,7 +68,9 @@ function ConceptCard({
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-medium text-neutral-100">{concept.title}</h3>
         <PageBadges pages={concept.pages} onJumpToPage={onJumpToPage} />
+        <RegenerateButton onClick={handleRegenerate} loading={regenerating} title="이 개념만 다시 생성" />
       </div>
+      {regenError && <p className="text-xs text-red-400">{regenError}</p>}
 
       {concept.body && <Markdown>{concept.body}</Markdown>}
 
@@ -79,7 +104,15 @@ function ConceptCard({
   );
 }
 
-export default function ConceptsPanel({ concepts, generating, error, onGenerate, onJumpToPage }: ConceptsPanelProps) {
+export default function ConceptsPanel({
+  docId,
+  concepts,
+  generating,
+  error,
+  onGenerate,
+  onJumpToPage,
+  onConceptReplaced,
+}: ConceptsPanelProps) {
   const [localError, setLocalError] = useState<string | null>(null);
   const shownError = error ?? localError;
 
@@ -116,7 +149,13 @@ export default function ConceptsPanel({ concepts, generating, error, onGenerate,
       <div data-scroll-anchor className="flex-1 space-y-4 overflow-auto p-4">
         {shownError && <p className="text-sm text-red-400">{shownError}</p>}
         {concepts.concepts.map((concept) => (
-          <ConceptCard key={concept.id} concept={concept} onJumpToPage={onJumpToPage} />
+          <ConceptCard
+            key={concept.id}
+            docId={docId}
+            concept={concept}
+            onJumpToPage={onJumpToPage}
+            onConceptReplaced={onConceptReplaced}
+          />
         ))}
         <p className="px-1 text-xs text-neutral-600">
           {concepts.meta.provider} · {concepts.meta.durationMs}ms
