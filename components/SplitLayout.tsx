@@ -1,6 +1,6 @@
 "use client";
 
-import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 interface SplitLayoutProps {
   left: ReactNode;
@@ -16,7 +16,11 @@ interface ScrollAnchor {
   gap: number;
 }
 
-// Scroll containers inside either pane opt in with `data-scroll-anchor`.
+// Scroll containers inside either pane opt in with `data-scroll-anchor`, and
+// dispatch this (bubbling) from the container after a deliberate jump so the
+// position saved before a width change isn't restored over it.
+export const SCROLL_ANCHOR_RESET_EVENT = "scrollanchorreset";
+
 const ANCHOR_CANDIDATES = "h1, h2, h3, h4, p, li, pre, table, [data-page-number]";
 
 // The innermost element straddling the container's top edge (candidates come
@@ -79,6 +83,15 @@ export default function SplitLayout({ left, right }: SplitLayoutProps) {
     }
     setLeftPercent(next);
   }
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+    const anchors = anchorsRef.current;
+    const onReset = (e: Event) => anchors.delete(e.target as HTMLElement);
+    container.addEventListener(SCROLL_ANCHOR_RESET_EVENT, onReset);
+    return () => container.removeEventListener(SCROLL_ANCHOR_RESET_EVENT, onReset);
+  }, []);
 
   useLayoutEffect(() => {
     const panes: [HTMLDivElement | null, boolean][] = [

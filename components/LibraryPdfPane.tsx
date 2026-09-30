@@ -3,6 +3,7 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { SearchIcon, CloseIcon } from "@/components/icons";
+import { SCROLL_ANCHOR_RESET_EVENT } from "@/components/SplitLayout";
 import "react-pdf/dist/Page/TextLayer.css";
 
 pdfjs.GlobalWorkerOptions.workerSrc = "/pdf.worker.min.mjs";
@@ -57,6 +58,13 @@ function LazyPage({
     return () => observer.disconnect();
   }, [visible]);
 
+  const placeholder = (
+    <div
+      style={{ width: placeholderSize.width * scale, height: placeholderSize.height * scale }}
+      className="bg-neutral-900"
+    />
+  );
+
   return (
     <div
       data-page-number={pageNumber}
@@ -81,12 +89,14 @@ function LazyPage({
           renderTextLayer={true}
           customTextRenderer={textRenderer}
           className="shadow-lg"
+          // react-pdf's default loading node is a one-line "Loading page…",
+          // so every page scrolled past would briefly collapse to that height
+          // while it renders — shifting everything below it and making a
+          // smooth jump to a later page stop pages short of its target.
+          loading={placeholder}
         />
       ) : (
-        <div
-          style={{ width: placeholderSize.width * scale, height: placeholderSize.height * scale }}
-          className="bg-neutral-900"
-        />
+        placeholder
       )}
     </div>
   );
@@ -163,7 +173,18 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
 
   useEffect(() => {
     if (!scrollTarget) return;
-    pageRefs.current[scrollTarget.pageNumber]?.scrollIntoView({ behavior: "smooth", block: "start" });
+    const container = scrollContainerRef.current;
+    const page = pageRefs.current[scrollTarget.pageNumber];
+    if (!container || !page) return;
+    // Page badges can be clicked while this pane is collapsed to 0 width
+    // (패널 전체화면): scroll the container directly and instantly then, since
+    // a smooth scrollIntoView doesn't take effect in a 0-width pane, and tell
+    // SplitLayout this is a deliberate jump so it doesn't restore the old
+    // position when the pane is shown again.
+    const hidden = container.clientWidth === 0;
+    const top = container.scrollTop + page.getBoundingClientRect().top - container.getBoundingClientRect().top;
+    container.scrollTo({ top, behavior: hidden ? "auto" : "smooth" });
+    container.dispatchEvent(new Event(SCROLL_ANCHOR_RESET_EVENT, { bubbles: true }));
   }, [scrollTarget]);
 
   // Trackpad pinch arrives as a ctrlKey wheel event (the browser's own
