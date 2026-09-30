@@ -450,7 +450,7 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
           </button>
         </div>
       )}
-      <div ref={scrollContainerRef} className="flex-1 overflow-auto">
+      <div ref={scrollContainerRef} data-scroll-anchor className="flex-1 overflow-auto">
         <div className="flex flex-col gap-4 p-4">
           {loadError ? (
             <p className="text-sm text-red-400">{loadError}</p>

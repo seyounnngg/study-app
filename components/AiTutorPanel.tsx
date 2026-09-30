@@ -358,7 +358,7 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
         )}
       </div>
 
-      <div ref={scrollContainerRef} onScroll={handleScroll} className="flex-1 overflow-auto p-4">
+      <div ref={scrollContainerRef} onScroll={handleScroll} data-scroll-anchor className="flex-1 overflow-auto p-4">
         {messages.length === 0 && (
           <div className="flex h-full flex-col items-center justify-center gap-2 text-center text-neutral-600">
             <SparkleIcon className="h-6 w-6 text-neutral-500" />

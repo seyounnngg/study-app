@@ -146,7 +146,7 @@ export default function SectionList({
 
   return (
     <div className="flex h-full flex-col bg-neutral-950">
-      <div className="flex-1 space-y-5 overflow-auto p-4">
+      <div data-scroll-anchor className="flex-1 space-y-5 overflow-auto p-4">
         <SummaryView docId={docId} summary={summary} status={status} onSummaryReady={onSummaryReady} />
 
         {items.map((item) =>
