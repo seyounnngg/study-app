@@ -113,7 +113,7 @@ export default function ConceptsPanel({ concepts, generating, error, onGenerate,
 
   return (
     <div className="flex h-full flex-col bg-neutral-950">
-      <div className="flex-1 space-y-4 overflow-auto p-4">
+      <div data-scroll-anchor className="flex-1 space-y-4 overflow-auto p-4">
         {shownError && <p className="text-sm text-red-400">{shownError}</p>}
         {concepts.concepts.map((concept) => (
           <ConceptCard key={concept.id} concept={concept} onJumpToPage={onJumpToPage} />
