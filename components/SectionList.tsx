@@ -93,7 +93,7 @@ function SectionCard({
       </div>
 
       <div className="rounded-lg border border-neutral-800 bg-neutral-900/60 p-3">
-        <Markdown>{section.translatedText}</Markdown>
+        <Markdown className="translation-body">{section.translatedText}</Markdown>
         <p className="mt-1 text-xs text-neutral-600">
           {section.translateMeta.provider} · {section.translateMeta.durationMs}ms
         </p>
