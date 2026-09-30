@@ -4,6 +4,18 @@ import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
 import "katex/dist/katex.min.css";
 
+// Models sometimes emit things react-markdown would print literally: HTML
+// line breaks (`<br>`, most often inside table cells) and LaTeX in `\(…\)` /
+// `\[…\]` form, which remark-math (`$…$` only) doesn't recognise.
+function normalizeModelMarkdown(text: string): string {
+  return text
+    .split("\n")
+    .map((line) => line.replace(/<br\s*\/?>/gi, line.trimStart().startsWith("|") ? " " : "  \n"))
+    .join("\n")
+    .replace(/\\\[([\s\S]+?)\\\]/g, (_, m) => `$$${m}$$`)
+    .replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => `$${m}$`);
+}
+
 export default function Markdown({ children, className }: { children: string; className?: string }) {
   return (
     // Headings are pinned to one modest size: the model mixes #/##/#### even
@@ -33,7 +45,7 @@ export default function Markdown({ children, className }: { children: string; cl
           ),
         }}
       >
-        {children}
+        {normalizeModelMarkdown(children)}
       </ReactMarkdown>
     </div>
   );
