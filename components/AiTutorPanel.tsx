@@ -400,7 +400,7 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
                   <div
                     className={
                       m.role === "user"
-                        ? "max-w-full min-w-0 rounded-2xl rounded-tr-sm bg-neutral-800 px-3.5 py-2 text-sm text-neutral-100"
+                        ? "max-w-full min-w-0 rounded-2xl rounded-tr-sm bg-neutral-800 px-3.5 py-2 text-sm whitespace-pre-wrap break-words text-neutral-100"
                         : "max-w-full min-w-0 rounded-2xl rounded-tl-sm border border-white/[0.07] bg-neutral-900/70 px-3.5 py-2 text-sm text-neutral-200"
                     }
                   >
