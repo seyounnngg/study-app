@@ -56,3 +56,22 @@ body {
 .textLayer mark.pdf-mark-active {
   background: rgba(249, 115, 22, 0.7);
 }
+
+/* Translated slide text: in a list that has sub-items, the top-level items
+   act as small labels ("패킷 스위치: …"), so drop their bullets and indent and
+   keep bullets only on the sub-items. Single-level lists keep their bullets. */
+.translation-body > ul:has(ul) {
+  padding-left: 0;
+}
+.translation-body > ul:has(ul) > li {
+  list-style: none;
+  padding-left: 0;
+  margin-top: 0.9rem;
+}
+.translation-body > ul:has(ul) > li:first-child {
+  margin-top: 0;
+}
+.translation-body > ul:has(ul) > li > ul {
+  margin-top: 0.25rem;
+  margin-bottom: 0;
+}
