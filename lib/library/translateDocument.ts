@@ -142,6 +142,24 @@ async function translateChunk(pages: ExtractedPage[], geminiApiKeys: string[]): 
   );
 }
 
+// Re-translates just one existing section's pages and returns a single
+// replacement section — if the model splits them into several sections this
+// time, they're merged back so one block stays one block.
+export async function retranslateSection(docId: string, sectionPages: number[], originalTitle?: string): Promise<Section> {
+  const wanted = new Set(sectionPages);
+  const pages = (await getDocumentPages(docId)).filter((p) => wanted.has(p.pageNumber) && !p.scanned);
+  if (pages.length === 0) throw new Error("다시 번역할 수 있는 텍스트가 없습니다.");
+
+  const sections = await translateChunk(pages, [config.geminiApiKeyTranslateA, config.geminiApiKeyTranslateB]);
+  if (sections.length === 1) return sections[0];
+  return {
+    ...sections[0],
+    pages: sections.flatMap((sec) => sec.pages),
+    title: originalTitle ?? sections[0].title,
+    translatedText: sections.map((sec) => sec.translatedText).join("\n\n"),
+  };
+}
+
 export async function translateDocument(docId: string): Promise<void> {
   const pages = (await getDocumentPages(docId)).filter((p) => !p.scanned);
   if (pages.length === 0) {

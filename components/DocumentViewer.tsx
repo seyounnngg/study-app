@@ -9,7 +9,7 @@ import AiTutorPanel from "@/components/AiTutorPanel";
 import ConceptsPanel from "@/components/ConceptsPanel";
 import { SparkleIcon } from "@/components/icons";
 import type { ScrollTarget } from "@/components/LibraryPdfPane";
-import type { DocumentDetail, DocumentSummary } from "@/lib/library/types";
+import type { Concept, DocumentDetail, DocumentSummary, Section } from "@/lib/library/types";
 
 const LibraryPdfPane = dynamic(() => import("@/components/LibraryPdfPane"), { ssr: false });
 
@@ -160,6 +160,20 @@ export default function DocumentViewer({ docId }: { docId: string }) {
       .finally(() => setGeneratingConcepts(false));
   }
 
+  function handleSectionReplaced(oldId: string, section: Section) {
+    setDetail((prev) =>
+      prev ? { ...prev, sections: prev.sections.map((s) => (s.id === oldId ? section : s)) } : prev,
+    );
+  }
+
+  function handleConceptReplaced(concept: Concept) {
+    setDetail((prev) =>
+      prev?.concepts
+        ? { ...prev, concepts: { ...prev.concepts, concepts: prev.concepts.concepts.map((c) => (c.id === concept.id ? concept : c)) } }
+        : prev,
+    );
+  }
+
   function handleTutorThreadsChange(threads: DocumentDetail["tutorThreads"]) {
     setDetail((prev) => (prev ? { ...prev, tutorThreads: threads } : prev));
   }
@@ -280,6 +294,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                     summary={detail.meta.summary}
                     onSummaryReady={handleSummaryReady}
                     onJumpToPage={handleJumpToPage}
+                    onSectionReplaced={handleSectionReplaced}
                   />
                 </div>
                 <div className={`absolute inset-0 ${rightTab === "concepts" ? "visible" : "invisible"}`}>
@@ -290,6 +305,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                     error={conceptsError}
                     onGenerate={() => handleGenerateConcepts(false)}
                     onJumpToPage={handleJumpToPage}
+                    onConceptReplaced={handleConceptReplaced}
                   />
                 </div>
                 <div className={`absolute inset-0 ${rightTab === "tutor" ? "visible" : "invisible"}`}>

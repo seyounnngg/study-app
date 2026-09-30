@@ -1,8 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { runWithFallback } from "@/lib/ai/orchestrate";
-import { conceptsPrompt } from "@/lib/ai/prompts";
+import { conceptsPrompt, singleConceptPrompt } from "@/lib/ai/prompts";
 import { config } from "@/lib/config";
-import { getDocument, saveDocumentConcepts } from "@/lib/library/store";
+import { getDocument, getDocumentConcepts, replaceConcept, saveDocumentConcepts } from "@/lib/library/store";
 import type { Concept, ConceptsData } from "@/lib/library/types";
 
 type ParsedConcept = Omit<Concept, "id">;
@@ -94,4 +94,31 @@ export async function generateConcepts(docId: string): Promise<ConceptsData> {
   };
   await saveDocumentConcepts(docId, data);
   return data;
+}
+
+export async function regenerateConcept(docId: string, conceptId: string): Promise<Concept> {
+  const [document, data] = await Promise.all([getDocument(docId), getDocumentConcepts(docId)]);
+  if (!document) throw new Error(`문서를 찾을 수 없습니다: ${docId}`);
+  const existing = data?.concepts.find((c) => c.id === conceptId);
+  if (!existing) throw new Error("개념을 찾을 수 없습니다.");
+
+  const wanted = new Set(existing.pages);
+  const sections = document.sections
+    .filter((s) => s.pages.some((p) => wanted.has(p)))
+    .sort((a, b) => Math.min(...a.pages) - Math.min(...b.pages))
+    .map((s) => ({ pages: s.pages, title: s.title, translatedText: s.translatedText }));
+  if (sections.length === 0) throw new Error("이 개념의 원문 번역을 찾을 수 없습니다.");
+
+  const result = await runWithFallback(
+    singleConceptPrompt({ title: existing.title, pages: existing.pages, sections }),
+    undefined,
+    config.geminiApiKeyConceptsTutor,
+  );
+  const parsed = parseConceptsResponse(result.text)?.[0];
+  if (!parsed) throw new Error("개념을 다시 생성하지 못했습니다. 잠시 후 다시 시도해주세요.");
+
+  // Same block, new content: keep its id, title and pages so it stays in place.
+  const concept: Concept = { ...parsed, id: existing.id, title: existing.title, pages: existing.pages };
+  await replaceConcept(docId, conceptId, concept);
+  return concept;
 }

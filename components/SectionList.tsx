@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Markdown from "@/components/Markdown";
+import RegenerateButton from "@/components/RegenerateButton";
 import SummaryView from "@/components/SummaryView";
 import type { DocumentStatus, DocumentSummary, Section, SectionExplain } from "@/lib/library/types";
 import type { ExtractedPage } from "@/lib/pdf/extractPages";
@@ -17,6 +18,7 @@ interface SectionListProps {
   summary?: DocumentSummary;
   onSummaryReady: (summary: DocumentSummary) => void;
   onJumpToPage: (pageNumber: number) => void;
+  onSectionReplaced: (oldId: string, section: Section) => void;
 }
 
 type ListItem =
@@ -56,12 +58,18 @@ function PageBadges({ pages, onJumpToPage }: { pages: number[]; onJumpToPage: (n
 function SectionCard({
   docId,
   section,
+  busy,
   onJumpToPage,
+  onSectionReplaced,
 }: {
   docId: string;
   section: Section;
+  busy: boolean;
   onJumpToPage: (n: number) => void;
+  onSectionReplaced: (oldId: string, section: Section) => void;
 }) {
+  const [regenerating, setRegenerating] = useState(false);
+  const [regenError, setRegenError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
   const [explain, setExplain] = useState<SectionExplain | undefined>(section.explain);
   const [loading, setLoading] = useState(false);
@@ -85,12 +93,29 @@ function SectionCard({
       .finally(() => setLoading(false));
   }
 
+  function handleRegenerate() {
+    if (regenerating) return;
+    if (explain && !confirm("이 블록의 번역을 다시 생성할까요? 쉬운 설명도 함께 사라져요.")) return;
+    setRegenerating(true);
+    setRegenError(null);
+    fetch(`/api/library/documents/${docId}/sections/${section.id}/retranslate`, { method: "POST" })
+      .then(async (res) => {
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.error ?? "다시 생성에 실패했습니다.");
+        onSectionReplaced(section.id, data.section);
+      })
+      .catch((err) => setRegenError(err instanceof Error ? err.message : String(err)))
+      .finally(() => setRegenerating(false));
+  }
+
   return (
     <section className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
-        {section.title && <h2 className="text-sm font-medium text-neutral-200">{section.title}</h2>}
+        {section.title && <h2 className="min-w-0 text-sm font-medium text-neutral-200">{section.title}</h2>}
         <PageBadges pages={section.pages} onJumpToPage={onJumpToPage} />
+        <RegenerateButton onClick={handleRegenerate} loading={regenerating} disabled={busy} title="이 블록만 다시 생성" />
       </div>
+      {regenError && <p className="text-xs text-red-400">{regenError}</p>}
 
       <div className="rounded-lg border border-neutral-800 bg-neutral-900/60 p-3">
         <Markdown className="translation-body">{section.translatedText}</Markdown>
@@ -141,6 +166,7 @@ export default function SectionList({
   summary,
   onSummaryReady,
   onJumpToPage,
+  onSectionReplaced,
 }: SectionListProps) {
   const items = buildItems(pages, sections);
 
@@ -151,7 +177,14 @@ export default function SectionList({
 
         {items.map((item) =>
           item.type === "section" ? (
-            <SectionCard key={item.section.id} docId={docId} section={item.section} onJumpToPage={onJumpToPage} />
+            <SectionCard
+              key={item.section.id}
+              docId={docId}
+              section={item.section}
+              busy={status === "translating"}
+              onJumpToPage={onJumpToPage}
+              onSectionReplaced={onSectionReplaced}
+            />
           ) : (
             <p key={`scanned-${item.pageNumber}`} className="text-sm text-amber-500">
               p.{item.pageNumber}: 텍스트를 추출할 수 없습니다 (스캔/이미지 페이지로 추정, OCR 미지원).
