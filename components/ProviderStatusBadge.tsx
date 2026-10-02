@@ -3,17 +3,19 @@
 import { useEffect, useState } from "react";
 
 interface HealthStatus {
-  gemini: { label: string; ok: boolean; detail: string }[];
+  gemini: { label: string; ok: boolean; state: "ok" | "exhausted" | "error"; detail: string }[];
   openai: { ok: boolean; detail: string };
   ollama: { ok: boolean; detail: string };
 }
 
-function Dot({ ok }: { ok: boolean }) {
-  return (
-    <span
-      className={`inline-block h-1.5 w-1.5 rounded-full ${ok ? "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]" : "bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.6)]"}`}
-    />
-  );
+const DOT_COLORS = {
+  ok: "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]",
+  exhausted: "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]",
+  error: "bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.6)]",
+};
+
+function Dot({ ok, state }: { ok: boolean; state?: keyof typeof DOT_COLORS }) {
+  return <span className={`inline-block h-1.5 w-1.5 rounded-full ${DOT_COLORS[state ?? (ok ? "ok" : "error")]}`} />;
 }
 
 export default function ProviderStatusBadge() {
@@ -40,7 +42,7 @@ export default function ProviderStatusBadge() {
         <span className="flex items-center gap-1">
           {status.gemini.map((g) => (
             <span key={g.label} title={`${g.label}: ${g.detail}`} className="flex">
-              <Dot ok={g.ok} />
+              <Dot ok={g.ok} state={g.state} />
             </span>
           ))}
         </span>
