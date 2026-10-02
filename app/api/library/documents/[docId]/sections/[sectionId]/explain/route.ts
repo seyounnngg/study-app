@@ -22,7 +22,10 @@ export async function POST(
   }
 
   try {
-    const outcome = await explainPage(section.translatedText, "auto", config.geminiApiKeyExplain);
+    const outcome = await explainPage(section.translatedText, "auto", [
+      config.geminiApiKeyExplain,
+      config.geminiApiKeyConceptsTutor,
+    ]);
     if (outcome.mode !== "single") {
       throw new Error("explainPage returned a compare outcome for mode 'auto'");
     }

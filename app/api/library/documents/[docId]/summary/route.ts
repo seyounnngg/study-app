@@ -24,7 +24,10 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/library/do
     .join("\n\n");
 
   try {
-    const result = await runWithFallback(documentSummaryPrompt(fullText), undefined, config.geminiApiKeyTranslateA);
+    const result = await runWithFallback(documentSummaryPrompt(fullText), undefined, [
+      config.geminiApiKeyTranslateA,
+      config.geminiApiKeyTranslateB,
+    ]);
     const summary = {
       text: result.text,
       provider: result.provider,
