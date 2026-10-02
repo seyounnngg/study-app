@@ -2,33 +2,36 @@ import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { config } from "@/lib/config";
 
-async function checkGemini(): Promise<{ ok: boolean; detail: string }> {
-  // Representative check: the app now spreads calls across four separate
-  // Gemini projects (lib/config.ts), each falling back to GEMINI_API_KEY if
-  // unset — checking that base key alone would wrongly report "not
-  // configured" for a setup that only sets the per-feature keys.
-  const key = config.geminiApiKeyTranslateA || config.geminiApiKey;
+// One light per Gemini project, in the order the app leans on them.
+const GEMINI_KEYS = [
+  { label: "TRANSLATE_A", key: () => config.geminiApiKeyTranslateA },
+  { label: "TRANSLATE_B", key: () => config.geminiApiKeyTranslateB },
+  { label: "CONCEPTS_TUTOR", key: () => config.geminiApiKeyConceptsTutor },
+  { label: "EXPLAIN", key: () => config.geminiApiKeyExplain },
+];
+
+async function checkGemini(label: string, key: string): Promise<{ label: string; ok: boolean; detail: string }> {
   if (!key) {
-    return { ok: false, detail: "GEMINI_API_KEY가 설정되지 않았습니다." };
+    return { label, ok: false, detail: `GEMINI_API_KEY_${label}가 설정되지 않았습니다.` };
   }
   try {
-    // Listing models (rather than generating content) checks the key
-    // without spending generation tokens against the free-tier quota.
+    // Fetching model metadata (rather than generating content) checks the
+    // key without spending generation tokens against the free-tier quota.
     const res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${config.geminiModel}`, {
       headers: { "X-goog-api-key": key },
     });
     if (res.status === 400 || res.status === 403) {
-      return { ok: false, detail: "API 키가 유효하지 않습니다." };
+      return { label, ok: false, detail: "API 키가 유효하지 않습니다." };
     }
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       const message = (body as { error?: { message?: string } })?.error?.message;
-      return { ok: false, detail: message ?? `Gemini 응답 오류 (${res.status})` };
+      return { label, ok: false, detail: message ?? `Gemini 응답 오류 (${res.status})` };
     }
-    return { ok: true, detail: "정상" };
+    return { label, ok: true, detail: "정상" };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, detail: `Gemini에 연결할 수 없습니다: ${message}` };
+    return { label, ok: false, detail: `Gemini에 연결할 수 없습니다: ${message}` };
   }
 }
 
@@ -69,6 +72,10 @@ async function checkOllama(): Promise<{ ok: boolean; detail: string }> {
 }
 
 export async function GET() {
-  const [gemini, openai, ollama] = await Promise.all([checkGemini(), checkOpenAI(), checkOllama()]);
+  const [gemini, openai, ollama] = await Promise.all([
+    Promise.all(GEMINI_KEYS.map((g) => checkGemini(g.label, g.key()))),
+    checkOpenAI(),
+    checkOllama(),
+  ]);
   return NextResponse.json({ gemini, openai, ollama });
 }

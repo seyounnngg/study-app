@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 interface HealthStatus {
-  gemini: { ok: boolean; detail: string };
+  gemini: { label: string; ok: boolean; detail: string }[];
   openai: { ok: boolean; detail: string };
   ollama: { ok: boolean; detail: string };
 }
@@ -36,8 +36,15 @@ export default function ProviderStatusBadge() {
 
   return (
     <div className="flex items-center gap-3 rounded-full border border-white/[0.07] bg-neutral-900/40 px-3 py-1 text-xs text-neutral-400">
-      <span className="flex items-center gap-1.5" title={status.gemini.detail}>
-        <Dot ok={status.gemini.ok} /> Gemini
+      <span className="flex items-center gap-1.5">
+        <span className="flex items-center gap-1">
+          {status.gemini.map((g) => (
+            <span key={g.label} title={`${g.label}: ${g.detail}`} className="flex">
+              <Dot ok={g.ok} />
+            </span>
+          ))}
+        </span>
+        Gemini
       </span>
       <span className="flex items-center gap-1.5" title={status.openai.detail}>
         <Dot ok={status.openai.ok} /> OpenAI
