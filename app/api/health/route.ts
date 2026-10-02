@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { config } from "@/lib/config";
+import { geminiQuotaMark } from "@/lib/ai/geminiQuota";
 
 // One light per Gemini project, in the order the app leans on them.
 const GEMINI_KEYS = [
@@ -10,9 +11,25 @@ const GEMINI_KEYS = [
   { label: "EXPLAIN", key: () => config.geminiApiKeyExplain },
 ];
 
-async function checkGemini(label: string, key: string): Promise<{ label: string; ok: boolean; detail: string }> {
+type GeminiState = "ok" | "exhausted" | "error";
+
+function formatKst(ms: number): string {
+  return new Date(ms).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" });
+}
+
+async function checkGemini(
+  label: string,
+  key: string,
+): Promise<{ label: string; ok: boolean; state: GeminiState; detail: string }> {
   if (!key) {
-    return { label, ok: false, detail: `GEMINI_API_KEY_${label}가 설정되지 않았습니다.` };
+    return { label, ok: false, state: "error", detail: `GEMINI_API_KEY_${label}가 설정되지 않았습니다.` };
+  }
+  const mark = geminiQuotaMark(key);
+  if (mark) {
+    const detail = mark.daily
+      ? `오늘 무료 한도 소진 (${formatKst(mark.until)}에 초기화)`
+      : `분당 한도 초과 (${formatKst(mark.until)}쯤 풀림)`;
+    return { label, ok: false, state: "exhausted", detail };
   }
   try {
     // Fetching model metadata (rather than generating content) checks the
@@ -21,17 +38,17 @@ async function checkGemini(label: string, key: string): Promise<{ label: string;
       headers: { "X-goog-api-key": key },
     });
     if (res.status === 400 || res.status === 403) {
-      return { label, ok: false, detail: "API 키가 유효하지 않습니다." };
+      return { label, ok: false, state: "error", detail: "API 키가 유효하지 않습니다." };
     }
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       const message = (body as { error?: { message?: string } })?.error?.message;
-      return { label, ok: false, detail: message ?? `Gemini 응답 오류 (${res.status})` };
+      return { label, ok: false, state: "error", detail: message ?? `Gemini 응답 오류 (${res.status})` };
     }
-    return { label, ok: true, detail: "정상" };
+    return { label, ok: true, state: "ok", detail: "정상" };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
-    return { label, ok: false, detail: `Gemini에 연결할 수 없습니다: ${message}` };
+    return { label, ok: false, state: "error", detail: `Gemini에 연결할 수 없습니다: ${message}` };
   }
 }
 

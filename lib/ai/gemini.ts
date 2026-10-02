@@ -1,4 +1,5 @@
 import { config } from "@/lib/config";
+import { clearGeminiQuotaMark, markGeminiQuotaExceeded } from "@/lib/ai/geminiQuota";
 import { type AiImage, type AiResult, ProviderAuthError, ProviderUnavailableError } from "@/lib/ai/types";
 
 interface GeminiErrorBody {
@@ -42,6 +43,7 @@ export async function completeWithGemini(prompt: string, image?: AiImage, apiKey
   }
 
   if (response.ok) {
+    clearGeminiQuotaMark(key);
     const data = (await response.json()) as GeminiResponse;
     const candidate = data.candidates?.[0];
     const text = candidate?.content?.parts?.map((p) => p.text ?? "").join("") ?? "";
@@ -55,6 +57,7 @@ export async function completeWithGemini(prompt: string, image?: AiImage, apiKey
   }
 
   const body = (await response.json().catch(() => ({}))) as GeminiErrorBody;
+  if (response.status === 429) markGeminiQuotaExceeded(key, body);
   if (response.status === 400 || response.status === 403) {
     throw new ProviderAuthError("gemini", `Gemini API 키가 유효하지 않습니다: ${body.error?.message ?? ""}`);
   }
