@@ -393,6 +393,27 @@ export async function updateSectionExplain(
   });
 }
 
+// Batch-generated explanations land here; sections that were removed (or
+// already got an on-demand explanation in the meantime) are left alone.
+export async function fillSectionExplains(
+  docId: string,
+  explains: Map<string, NonNullable<Section["explain"]>>,
+): Promise<void> {
+  return withDocLock(docId, async () => {
+    if (!(await getDocumentMeta(docId))) return;
+    const sections = (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
+    let changed = false;
+    for (const [i, section] of sections.entries()) {
+      const explain = explains.get(section.id);
+      if (explain && !section.explain) {
+        sections[i] = { ...section, explain };
+        changed = true;
+      }
+    }
+    if (changed) await writeJson(documentSectionsPath(docId), sections);
+  });
+}
+
 export function getSourcePdfPath(docId: string): string {
   return documentSourcePath(docId);
 }

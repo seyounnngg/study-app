@@ -71,7 +71,10 @@ function SectionCard({
   const [regenerating, setRegenerating] = useState(false);
   const [regenError, setRegenError] = useState<string | null>(null);
   const [expanded, setExpanded] = useState(false);
-  const [explain, setExplain] = useState<SectionExplain | undefined>(section.explain);
+  // Explanations batch-generated during translation arrive through the
+  // polled `section` prop, so fall back to it rather than snapshotting it.
+  const [fetchedExplain, setExplain] = useState<SectionExplain | undefined>();
+  const explain = fetchedExplain ?? section.explain;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 

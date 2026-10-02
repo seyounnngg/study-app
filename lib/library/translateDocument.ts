@@ -4,6 +4,7 @@ import { runWithFallback } from "@/lib/ai/orchestrate";
 import { batchTranslatePrompt } from "@/lib/ai/prompts";
 import { translatePage } from "@/lib/ai/tasks";
 import type { ExtractedPage } from "@/lib/pdf/extractPages";
+import { explainSectionsBatch } from "@/lib/library/explainSections";
 import { appendSections, getDocumentPages, updateDocumentStatus } from "@/lib/library/store";
 import type { Section } from "@/lib/library/types";
 
@@ -174,11 +175,20 @@ export async function translateDocument(docId: string): Promise<void> {
   // mean the other one is out too.
   const translateKeyPair = [config.geminiApiKeyTranslateA, config.geminiApiKeyTranslateB];
 
+  // Each chunk's easy explanations are made in one batched request on the
+  // EXPLAIN keys while the next chunk translates on the TRANSLATE keys.
+  const explainJobs: Promise<void>[] = [];
+
   for (const [i, chunk] of chunks.entries()) {
     try {
       const keysForChunk = i % 2 === 0 ? translateKeyPair : [...translateKeyPair].reverse();
       const sections = await translateChunk(chunk, keysForChunk);
       await appendSections(docId, sections);
+      explainJobs.push(
+        explainSectionsBatch(docId, sections).catch((err) =>
+          console.error(`[library] batch explain failed for ${docId}:`, err),
+        ),
+      );
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       const errorSections: Section[] = chunk.map((page) => ({
@@ -191,5 +201,6 @@ export async function translateDocument(docId: string): Promise<void> {
     }
   }
 
+  await Promise.all(explainJobs);
   await updateDocumentStatus(docId, "ready");
 }
