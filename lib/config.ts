@@ -7,7 +7,11 @@ export const config = {
   geminiApiKeyTranslateA: process.env.GEMINI_API_KEY_TRANSLATE_A || process.env.GEMINI_API_KEY || "",
   geminiApiKeyTranslateB: process.env.GEMINI_API_KEY_TRANSLATE_B || process.env.GEMINI_API_KEY || "",
   geminiApiKeyConceptsTutor: process.env.GEMINI_API_KEY_CONCEPTS_TUTOR || process.env.GEMINI_API_KEY || "",
-  geminiApiKeyExplain: process.env.GEMINI_API_KEY_EXPLAIN || process.env.GEMINI_API_KEY || "",
+  // Easy explanations alternate between two projects like translation does.
+  // GEMINI_API_KEY_EXPLAIN is the pre-split name, still honored for A.
+  geminiApiKeyExplainA:
+    process.env.GEMINI_API_KEY_EXPLAIN_A || process.env.GEMINI_API_KEY_EXPLAIN || process.env.GEMINI_API_KEY || "",
+  geminiApiKeyExplainB: process.env.GEMINI_API_KEY_EXPLAIN_B || process.env.GEMINI_API_KEY || "",
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",
   openaiModel: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
   openaiBaseUrl: process.env.OPENAI_BASE_URL,

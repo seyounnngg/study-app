@@ -8,7 +8,8 @@ const GEMINI_KEYS = [
   { label: "TRANSLATE_A", key: () => config.geminiApiKeyTranslateA },
   { label: "TRANSLATE_B", key: () => config.geminiApiKeyTranslateB },
   { label: "CONCEPTS_TUTOR", key: () => config.geminiApiKeyConceptsTutor },
-  { label: "EXPLAIN", key: () => config.geminiApiKeyExplain },
+  { label: "EXPLAIN_A", key: () => config.geminiApiKeyExplainA },
+  { label: "EXPLAIN_B", key: () => config.geminiApiKeyExplainB },
 ];
 
 type GeminiState = "ok" | "exhausted" | "error";

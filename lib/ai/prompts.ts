@@ -178,16 +178,37 @@ export function tutorPrompt(params: {
   ].join("\n");
 }
 
+const EASY_EXPLAIN_RULES = [
+  "같은 내용을 대학생이 이해하기 쉬운 쉬운 말로 풀어서 다시 설명하세요.",
+  "원문의 논리 구조와 핵심 개념은 그대로 유지하되, 어려운 전문용어나 문장은 쉬운 표현이나 비유로 바꾸세요.",
+  "친근하고 편안한 톤으로 쓰고, 어울리는 곳에 이모지를 자연스럽게 섞으세요.",
+  "내용에 여러 핵심 포인트가 있다면 번호 목록(1. 2. 3. ...)으로 나누고, 각 항목은 **핵심 키워드**로 시작하세요. 포인트가 하나뿐이면 짧은 문단으로 써도 됩니다.",
+];
+
 export function easyExplainPrompt(koreanText: string): string {
   return [
     "다음은 대학 강의자료를 한국어로 번역한 내용입니다.",
-    "같은 내용을 대학생이 이해하기 쉬운 쉬운 말로 풀어서 다시 설명하세요.",
-    "원문의 논리 구조와 핵심 개념은 그대로 유지하되, 어려운 전문용어나 문장은 쉬운 표현이나 비유로 바꾸세요.",
-    "친근하고 편안한 톤으로 쓰고, 어울리는 곳에 이모지를 자연스럽게 섞으세요.",
-    "내용에 여러 핵심 포인트가 있다면 번호 목록(1. 2. 3. ...)으로 나누고, 각 항목은 **핵심 키워드**로 시작하세요. 포인트가 하나뿐이면 짧은 문단으로 써도 됩니다.",
+    ...EASY_EXPLAIN_RULES,
     "설명 외의 서두 없이 결과만 출력하세요.",
     "",
     "--- 번역문 ---",
     koreanText,
+  ].join("\n");
+}
+
+// Several sections' easy explanations in one request (free-tier quota counts
+// requests, not size). Each answer comes back in its own ===EXPLAIN=== N
+// block so it can be matched back to its section.
+export function batchEasyExplainPrompt(sections: Array<{ index: number; text: string }>): string {
+  return [
+    "다음은 대학 강의자료를 한국어로 번역한 여러 블록입니다.",
+    "각 블록마다 따로 쉬운 설명을 작성하세요. 블록끼리 내용을 섞지 마세요.",
+    ...EASY_EXPLAIN_RULES,
+    "",
+    "출력 형식(반드시 지킬 것): 블록마다 아래처럼 구분선 줄 다음에 설명을 쓰고, 다른 서두나 맺음말은 쓰지 마세요.",
+    "===EXPLAIN=== <블록 번호>",
+    "<그 블록의 쉬운 설명>",
+    "",
+    ...sections.flatMap((s) => [`--- 블록 ${s.index} ---`, s.text, ""]),
   ].join("\n");
 }
