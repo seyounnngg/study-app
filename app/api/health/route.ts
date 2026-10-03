@@ -26,7 +26,7 @@ async function checkGemini(
   key: string,
 ): Promise<{ label: string; ok: boolean; state: GeminiState; detail: string }> {
   if (!key) {
-    return { label, ok: false, state: "error", detail: `GEMINI_API_KEY_${label}가 설정되지 않았습니다.` };
+    return { label, ok: false, state: "error", detail: `${label} 키가 설정되지 않았습니다 (GEMINI_API_KEYS의 해당 순서 확인).` };
   }
   const mark = geminiQuotaMark(key);
   if (mark) {
