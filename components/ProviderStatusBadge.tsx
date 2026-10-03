@@ -40,8 +40,8 @@ export default function ProviderStatusBadge() {
     <div className="flex items-center gap-3 rounded-full border border-white/[0.07] bg-neutral-900/40 px-3 py-1 text-xs text-neutral-400">
       <span className="flex items-center gap-1.5">
         <span className="flex items-center gap-1">
-          {status.gemini.map((g) => (
-            <span key={g.label} title={`${g.label}: ${g.detail}`} className="flex">
+          {status.gemini.map((g, i) => (
+            <span key={g.label} title={`${i + 1}. ${g.label}: ${g.detail}`} className="flex">
               <Dot ok={g.ok} state={g.state} />
             </span>
           ))}
