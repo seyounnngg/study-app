@@ -3,14 +3,16 @@ import OpenAI from "openai";
 import { config } from "@/lib/config";
 import { geminiQuotaMark } from "@/lib/ai/geminiQuota";
 
-// One light per Gemini project, in the order the app leans on them.
+// One light per Gemini project. Ordered to match the deployment's env var
+// list, which maps 1:1 onto the AI Studio projects "Study App" 1-6, so the
+// n-th light is the n-th project on the usage page.
 const GEMINI_KEYS = [
   { label: "TRANSLATE_A", key: () => config.geminiApiKeyTranslateA },
   { label: "TRANSLATE_B", key: () => config.geminiApiKeyTranslateB },
-  { label: "CONCEPTS_TUTOR_A", key: () => config.geminiApiKeyConceptsTutorA },
-  { label: "CONCEPTS_TUTOR_B", key: () => config.geminiApiKeyConceptsTutorB },
   { label: "EXPLAIN_A", key: () => config.geminiApiKeyExplainA },
   { label: "EXPLAIN_B", key: () => config.geminiApiKeyExplainB },
+  { label: "CONCEPTS_TUTOR_A", key: () => config.geminiApiKeyConceptsTutorA },
+  { label: "CONCEPTS_TUTOR_B", key: () => config.geminiApiKeyConceptsTutorB },
 ];
 
 type GeminiState = "ok" | "exhausted" | "error";
