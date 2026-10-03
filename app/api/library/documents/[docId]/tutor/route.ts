@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { tutorPrompt, type TutorHistoryTurn } from "@/lib/ai/prompts";
-import { config } from "@/lib/config";
+import { nextConceptsTutorKeys } from "@/lib/ai/keyPairs";
 import { appendTutorMessages, createTutorThread, getDocument } from "@/lib/library/store";
 import type { AiImage } from "@/lib/ai/types";
 import type { TutorMessage } from "@/lib/library/types";
@@ -62,7 +62,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
     const result = await runWithFallback(
       tutorPrompt({ context, quote, history, question, hasImage: !!image }),
       image,
-      config.geminiApiKeyConceptsTutor,
+      nextConceptsTutorKeys(),
     );
     // Created only after the AI call succeeds, so a failed request never
     // leaves an empty, message-less thread behind in tutor.json.

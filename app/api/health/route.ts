@@ -7,7 +7,8 @@ import { geminiQuotaMark } from "@/lib/ai/geminiQuota";
 const GEMINI_KEYS = [
   { label: "TRANSLATE_A", key: () => config.geminiApiKeyTranslateA },
   { label: "TRANSLATE_B", key: () => config.geminiApiKeyTranslateB },
-  { label: "CONCEPTS_TUTOR", key: () => config.geminiApiKeyConceptsTutor },
+  { label: "CONCEPTS_TUTOR_A", key: () => config.geminiApiKeyConceptsTutorA },
+  { label: "CONCEPTS_TUTOR_B", key: () => config.geminiApiKeyConceptsTutorB },
   { label: "EXPLAIN_A", key: () => config.geminiApiKeyExplainA },
   { label: "EXPLAIN_B", key: () => config.geminiApiKeyExplainB },
 ];
