@@ -1,24 +1,35 @@
+// All six Gemini keys can come in one comma-separated GEMINI_API_KEYS, in
+// the order TRANSLATE_A, TRANSLATE_B, EXPLAIN_A, EXPLAIN_B, CONCEPTS_TUTOR_A,
+// CONCEPTS_TUTOR_B (= AI Studio "Study App" 1-6). The deployment platform
+// keeps only a handful of env vars, so one var beats six. When it's set it
+// wins outright; the per-key vars below are the fallback (and local dev).
+const packedGeminiKeys = (process.env.GEMINI_API_KEYS ?? "")
+  .split(",")
+  .map((k) => k.trim());
+const hasPackedGeminiKeys = packedGeminiKeys.some(Boolean);
+
+function geminiKey(index: number, ...envNames: string[]): string {
+  if (hasPackedGeminiKeys) return packedGeminiKeys[index] ?? "";
+  for (const name of envNames) {
+    const value = process.env[name];
+    if (value) return value;
+  }
+  return process.env.GEMINI_API_KEY ?? "";
+}
+
 export const config = {
   geminiApiKey: process.env.GEMINI_API_KEY ?? "",
   geminiModel: process.env.GEMINI_MODEL ?? "gemini-3.6-flash",
   // Separate free-tier Gemini projects per feature so one heavy consumer
   // (translation, chunked across many calls) can't starve the others of
-  // quota. Each falls back to the shared GEMINI_API_KEY if its own isn't set.
-  geminiApiKeyTranslateA: process.env.GEMINI_API_KEY_TRANSLATE_A || process.env.GEMINI_API_KEY || "",
-  geminiApiKeyTranslateB: process.env.GEMINI_API_KEY_TRANSLATE_B || process.env.GEMINI_API_KEY || "",
-  // Concepts + AI tutor alternate between two projects too.
-  // GEMINI_API_KEY_CONCEPTS_TUTOR is the pre-split name, still honored for A.
-  geminiApiKeyConceptsTutorA:
-    process.env.GEMINI_API_KEY_CONCEPTS_TUTOR_A ||
-    process.env.GEMINI_API_KEY_CONCEPTS_TUTOR ||
-    process.env.GEMINI_API_KEY ||
-    "",
-  geminiApiKeyConceptsTutorB: process.env.GEMINI_API_KEY_CONCEPTS_TUTOR_B || process.env.GEMINI_API_KEY || "",
-  // Easy explanations alternate between two projects like translation does.
-  // GEMINI_API_KEY_EXPLAIN is the pre-split name, still honored for A.
-  geminiApiKeyExplainA:
-    process.env.GEMINI_API_KEY_EXPLAIN_A || process.env.GEMINI_API_KEY_EXPLAIN || process.env.GEMINI_API_KEY || "",
-  geminiApiKeyExplainB: process.env.GEMINI_API_KEY_EXPLAIN_B || process.env.GEMINI_API_KEY || "",
+  // quota; each feature alternates between its A and B project. The bare
+  // GEMINI_API_KEY_EXPLAIN / _CONCEPTS_TUTOR names predate the A/B split.
+  geminiApiKeyTranslateA: geminiKey(0, "GEMINI_API_KEY_TRANSLATE_A"),
+  geminiApiKeyTranslateB: geminiKey(1, "GEMINI_API_KEY_TRANSLATE_B"),
+  geminiApiKeyExplainA: geminiKey(2, "GEMINI_API_KEY_EXPLAIN_A", "GEMINI_API_KEY_EXPLAIN"),
+  geminiApiKeyExplainB: geminiKey(3, "GEMINI_API_KEY_EXPLAIN_B"),
+  geminiApiKeyConceptsTutorA: geminiKey(4, "GEMINI_API_KEY_CONCEPTS_TUTOR_A", "GEMINI_API_KEY_CONCEPTS_TUTOR"),
+  geminiApiKeyConceptsTutorB: geminiKey(5, "GEMINI_API_KEY_CONCEPTS_TUTOR_B"),
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",
   openaiModel: process.env.OPENAI_MODEL ?? "gpt-5.4-mini",
   openaiBaseUrl: process.env.OPENAI_BASE_URL,
