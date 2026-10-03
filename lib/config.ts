@@ -13,7 +13,7 @@ export const config = {
     process.env.GEMINI_API_KEY_EXPLAIN_A || process.env.GEMINI_API_KEY_EXPLAIN || process.env.GEMINI_API_KEY || "",
   geminiApiKeyExplainB: process.env.GEMINI_API_KEY_EXPLAIN_B || process.env.GEMINI_API_KEY || "",
   openaiApiKey: process.env.OPENAI_API_KEY ?? "",
-  openaiModel: process.env.OPENAI_MODEL ?? "gpt-4o-mini",
+  openaiModel: process.env.OPENAI_MODEL ?? "gpt-5.4-mini",
   openaiBaseUrl: process.env.OPENAI_BASE_URL,
   ollamaBaseUrl: process.env.OLLAMA_BASE_URL ?? "http://localhost:11434",
   ollamaModel: process.env.OLLAMA_MODEL ?? "qwen3.5:9b",
