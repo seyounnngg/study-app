@@ -6,7 +6,14 @@ export const config = {
   // quota. Each falls back to the shared GEMINI_API_KEY if its own isn't set.
   geminiApiKeyTranslateA: process.env.GEMINI_API_KEY_TRANSLATE_A || process.env.GEMINI_API_KEY || "",
   geminiApiKeyTranslateB: process.env.GEMINI_API_KEY_TRANSLATE_B || process.env.GEMINI_API_KEY || "",
-  geminiApiKeyConceptsTutor: process.env.GEMINI_API_KEY_CONCEPTS_TUTOR || process.env.GEMINI_API_KEY || "",
+  // Concepts + AI tutor alternate between two projects too.
+  // GEMINI_API_KEY_CONCEPTS_TUTOR is the pre-split name, still honored for A.
+  geminiApiKeyConceptsTutorA:
+    process.env.GEMINI_API_KEY_CONCEPTS_TUTOR_A ||
+    process.env.GEMINI_API_KEY_CONCEPTS_TUTOR ||
+    process.env.GEMINI_API_KEY ||
+    "",
+  geminiApiKeyConceptsTutorB: process.env.GEMINI_API_KEY_CONCEPTS_TUTOR_B || process.env.GEMINI_API_KEY || "",
   // Easy explanations alternate between two projects like translation does.
   // GEMINI_API_KEY_EXPLAIN is the pre-split name, still honored for A.
   geminiApiKeyExplainA:

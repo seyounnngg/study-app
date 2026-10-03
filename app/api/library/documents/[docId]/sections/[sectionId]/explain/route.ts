@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { explainPage } from "@/lib/ai/tasks";
-import { nextExplainKeys } from "@/lib/library/explainSections";
+import { nextExplainKeys } from "@/lib/ai/keyPairs";
 import { getDocument, updateSectionExplain } from "@/lib/library/store";
 
 export async function POST(

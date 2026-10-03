@@ -1,19 +1,10 @@
-import { config } from "@/lib/config";
 import { completeWithGemini } from "@/lib/ai/gemini";
+import { nextExplainKeys } from "@/lib/ai/keyPairs";
 import { batchEasyExplainPrompt } from "@/lib/ai/prompts";
 import type { AiResult } from "@/lib/ai/types";
 import { fillSectionExplains } from "@/lib/library/store";
 import type { Section } from "@/lib/library/types";
 
-// EXPLAIN_A / EXPLAIN_B take turns going first, the same way translation
-// alternates TRANSLATE_A / TRANSLATE_B, so neither project's daily quota
-// runs out much sooner than the other.
-let turn = 0;
-export function nextExplainKeys(): string[] {
-  const pair = [config.geminiApiKeyExplainA, config.geminiApiKeyExplainB].filter(Boolean);
-  turn += 1;
-  return turn % 2 === 0 ? [...pair].reverse() : pair;
-}
 
 export function parseBatchExplain(raw: string, count: number, truncated: boolean): Map<number, string> {
   const parts = raw.split(/^[ \t]*===EXPLAIN===[ \t]*(\d+)[ \t]*$/m);
