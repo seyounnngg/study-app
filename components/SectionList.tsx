@@ -55,6 +55,15 @@ function PageBadges({ pages, onJumpToPage }: { pages: number[]; onJumpToPage: (n
   );
 }
 
+// Older translations collected diagram labels into a "*그림: …*" line; the
+// prompt no longer produces them, and this hides the ones already saved.
+function stripFigureLines(text: string): string {
+  return text
+    .split("\n")
+    .filter((line) => !/^\s*[*_]?\s*그림\s*:/.test(line))
+    .join("\n");
+}
+
 function SectionCard({
   docId,
   section,
@@ -121,7 +130,7 @@ function SectionCard({
       {regenError && <p className="text-xs text-red-400">{regenError}</p>}
 
       <div className="rounded-lg border border-neutral-800 bg-neutral-900/60 p-3">
-        <Markdown className="translation-body">{section.translatedText}</Markdown>
+        <Markdown className="translation-body">{stripFigureLines(section.translatedText)}</Markdown>
         <p className="mt-1 text-xs text-neutral-600">
           {section.translateMeta.provider} · {section.translateMeta.durationMs}ms
         </p>
