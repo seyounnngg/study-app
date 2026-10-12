@@ -96,7 +96,7 @@ export interface ConceptSourceSection {
 const CONCEPT_ENGLISH_TERMS_RULE =
   "전문 용어(개념 이름, 기술/제품/프로토콜 이름 등)는 한국어로 쓰되 바로 뒤에 괄호로 영어 원어를 함께 적으세요(예: '종단 시스템(end system)', '대역폭(bandwidth)'). TITLE, BODY, POINTS, EXAMPLE, MISCONCEPTION 모두에 적용하고, 같은 용어가 여러 번 나와도 나올 때마다 매번 적으세요. 이미 영어 약어(HTTP, TCP, ISP 등)인 것은 그대로 쓰고, 일반 단어에는 붙이지 마세요.";
 
-export function conceptsPrompt(sections: ConceptSourceSection[]): string {
+export function conceptsPrompt(sections: ConceptSourceSection[], part?: { index: number; total: number }): string {
   const body = sections
     .map((s) => `--- PAGES ${s.pages.join(",")}${s.title ? ` : ${s.title}` : ""} ---\n${s.translatedText}`)
     .join("\n\n");
@@ -106,6 +106,9 @@ export function conceptsPrompt(sections: ConceptSourceSection[]): string {
     "이 자료에서 학생이 꼭 알아야 할 핵심 개념들을 슬라이드/페이지 순서대로 뽑아내세요.",
     "사소하거나 지나가는 언급은 제외하고, 시험에 나올 법한 진짜 핵심 개념만 선정하세요. 개념 개수는 자료 분량에 맞게 알아서 정하되, 너무 잘게 쪼개지 마세요.",
     "각 개념의 PAGES는 그 개념이 실제로 등장하는 페이지 번호(위 구간 표시를 참고)를 쉼표로 구분해서 적으세요.",
+    ...(part && part.total > 1
+      ? [`이 내용은 긴 자료를 나눈 ${part.total}개 부분 중 ${part.index}번째입니다. 이 부분에 나오는 개념만 뽑으세요.`]
+      : []),
     CONCEPT_ENGLISH_TERMS_RULE,
     "",
     "각 개념마다 아래 형식을 그대로 사용하세요 (해당 없는 항목은 줄 자체를 생략해도 됩니다):",

@@ -39,4 +39,5 @@ export const config = {
   maxPageChars: Number(process.env.MAX_PAGE_CHARS ?? 8000),
   dataDir: process.env.DATA_DIR ?? "data",
   libraryChunkMaxChars: Number(process.env.LIBRARY_CHUNK_MAX_CHARS ?? 6000),
+  conceptGroupMaxChars: Number(process.env.CONCEPT_GROUP_MAX_CHARS ?? 12000),
 };
