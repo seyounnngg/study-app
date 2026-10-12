@@ -37,22 +37,34 @@ function linkPageCitations(text: string): string {
   });
 }
 
+// Dark: the app's panels. Light: the white print page, which keeps a real
+// heading hierarchy (title → section → item).
+const TONE_CLASSES = {
+  dark: "prose-invert prose-headings:mt-5 prose-headings:mb-2 prose-headings:text-[0.95rem] prose-headings:font-semibold prose-headings:text-neutral-100 prose-pre:bg-neutral-950",
+  light:
+    "prose-headings:text-neutral-900 prose-h1:mb-6 prose-h2:mt-10 prose-h2:border-b prose-h2:border-neutral-300 prose-h2:pb-1 prose-h3:mt-6 prose-blockquote:font-normal prose-blockquote:not-italic prose-blockquote:text-neutral-700 prose-pre:bg-neutral-100 prose-pre:text-neutral-900",
+};
+
 export default function Markdown({
   children,
   className,
   onPageClick,
+  tone = "dark",
 }: {
   children: string;
   className?: string;
+  // "light" is for the white print page.
+  tone?: "dark" | "light";
   // When set, "(p.N)" citations render as buttons that jump the PDF there.
   onPageClick?: (pageNumber: number) => void;
 }) {
   const source = normalizeModelMarkdown(children);
   return (
-    // Headings are pinned to one modest size: the model mixes #/##/#### even
-    // when told not to, and prose's default h1/h2 sizes dwarf the body text.
+    // In the panels (dark tone) headings are pinned to one modest size: the
+    // model mixes #/##/#### even when told not to, and prose's default h1/h2
+    // sizes dwarf the body text.
     <div
-      className={`prose prose-invert prose-sm max-w-none prose-p:my-2 prose-headings:mt-5 prose-headings:mb-2 prose-headings:text-[0.95rem] prose-headings:font-semibold prose-headings:text-neutral-100 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-pre:bg-neutral-950 ${className ?? ""}`}
+      className={`prose prose-sm max-w-none prose-p:my-2 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 ${TONE_CLASSES[tone]} ${className ?? ""}`}
     >
       <ReactMarkdown
         // remark-cjk-friendly: plain CommonMark won't close bold when the

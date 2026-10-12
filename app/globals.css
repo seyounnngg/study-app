@@ -75,3 +75,10 @@ body {
   margin-top: 0.25rem;
   margin-bottom: 0;
 }
+
+/* Print page (/library/[id]/print): plain white paper, no app backdrop. */
+@media print {
+  body {
+    background: #fff;
+  }
+}

@@ -54,6 +54,46 @@ function useSelectionQuote(containerRef: RefObject<HTMLDivElement | null>) {
   return { selection, clear: () => setSelection(null) };
 }
 
+// 정리본 내보내기: summary + concepts (+ the full translation) as a .md
+// download, or a print page whose dialog can "PDF로 저장".
+function ExportMenu({ docId }: { docId: string }) {
+  const [open, setOpen] = useState(false);
+  const item = "block w-full px-3.5 py-2.5 text-left text-sm text-neutral-200 hover:bg-neutral-800/80";
+  return (
+    <div className="relative shrink-0">
+      <button
+        onClick={() => setOpen((v) => !v)}
+        className="whitespace-nowrap rounded border border-neutral-700 px-2.5 py-1 text-xs text-neutral-400 hover:bg-neutral-900"
+        title="요약·개념·번역을 파일로 내보내기"
+      >
+        내보내기
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
+          <div className="absolute right-0 z-20 mt-1.5 w-52 overflow-hidden rounded-xl border border-white/[0.08] bg-neutral-900 shadow-xl shadow-black/40">
+            <a href={`/api/library/documents/${docId}/export?scope=notes`} onClick={() => setOpen(false)} className={item}>
+              요약·개념 (.md)
+            </a>
+            <a href={`/api/library/documents/${docId}/export?scope=full`} onClick={() => setOpen(false)} className={item}>
+              전체 + 번역·쉬운 설명 (.md)
+            </a>
+            <a
+              href={`/library/${docId}/print`}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => setOpen(false)}
+              className={item}
+            >
+              인쇄 / PDF로 저장
+            </a>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
 export default function DocumentViewer({
   docId,
   initialPage,
@@ -229,6 +269,7 @@ export default function DocumentViewer({
             {detail.meta.name}
           </h1>
         )}
+        <ExportMenu docId={docId} />
       </header>
 
       <div ref={selectableRef} className="flex min-h-0 min-w-0 flex-1">
