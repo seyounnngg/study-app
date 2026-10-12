@@ -318,6 +318,70 @@ export async function resetDocumentConcepts(docId: string): Promise<void> {
 // A legacy file is detected by its entries having `role` instead of
 // `messages`, and is wrapped as the first thread on first read so existing
 // conversations survive the move to multi-thread chats.
+// ---- tutor images ----
+// Chat images live as files next to tutor.json rather than base64 inside it:
+// a few photos used to make that file (and every chat-room open) megabytes.
+
+const TUTOR_IMAGE_EXT: Record<string, string> = {
+  "image/png": "png",
+  "image/jpeg": "jpg",
+  "image/webp": "webp",
+  "image/gif": "gif",
+  "image/heic": "heic",
+  "image/heif": "heif",
+};
+const TUTOR_IMAGE_FILE_RE = /^[0-9a-f-]{36}\.[a-z0-9]{2,5}$/;
+
+function tutorImagesDir(docId: string) {
+  return path.join(documentDir(docId), "tutor-images");
+}
+
+function tutorImageUrl(docId: string, file: string) {
+  return `/api/library/documents/${docId}/tutor/images/${file}`;
+}
+
+export async function saveTutorImage(docId: string, mimeType: string, base64: string): Promise<string> {
+  const file = `${randomUUID()}.${TUTOR_IMAGE_EXT[mimeType] ?? "img"}`;
+  await ensureDir(tutorImagesDir(docId));
+  await fs.writeFile(path.join(tutorImagesDir(docId), file), Buffer.from(base64, "base64"));
+  return tutorImageUrl(docId, file);
+}
+
+export async function readTutorImage(docId: string, file: string): Promise<{ data: Buffer; mimeType: string } | null> {
+  if (!TUTOR_IMAGE_FILE_RE.test(file)) return null;
+  const ext = file.split(".").pop();
+  const mimeType = Object.entries(TUTOR_IMAGE_EXT).find(([, e]) => e === ext)?.[0] ?? "application/octet-stream";
+  try {
+    return { data: await fs.readFile(path.join(tutorImagesDir(docId), file)), mimeType };
+  } catch {
+    return null;
+  }
+}
+
+async function removeTutorImages(docId: string, messages: TutorMessage[]) {
+  for (const m of messages) {
+    const file = m.image?.url?.split("/").pop();
+    if (file && TUTOR_IMAGE_FILE_RE.test(file)) {
+      await fs.rm(path.join(tutorImagesDir(docId), file), { force: true });
+    }
+  }
+}
+
+// One-time move of images older chats stored inline as base64 into files.
+async function extractInlineTutorImages(docId: string, threads: TutorThread[]): Promise<boolean> {
+  let changed = false;
+  for (const thread of threads) {
+    for (const message of thread.messages) {
+      const dataUrl = message.image?.dataUrl;
+      if (!message.image || message.image.url || !dataUrl) continue;
+      const base64 = dataUrl.slice(dataUrl.indexOf(",") + 1);
+      message.image = { mimeType: message.image.mimeType, url: await saveTutorImage(docId, message.image.mimeType, base64) };
+      changed = true;
+    }
+  }
+  return changed;
+}
+
 async function readTutorThreads(docId: string): Promise<TutorThread[]> {
   const raw = await readJson<unknown[]>(documentTutorPath(docId));
   if (!raw || raw.length === 0) return [];
@@ -329,10 +393,13 @@ async function readTutorThreads(docId: string): Promise<TutorThread[]> {
       updatedAt: new Date().toISOString(),
       messages: raw as TutorMessage[],
     };
+    await extractInlineTutorImages(docId, [legacyThread]);
     await writeJson(documentTutorPath(docId), [legacyThread]);
     return [legacyThread];
   }
-  return raw as TutorThread[];
+  const threads = raw as TutorThread[];
+  if (await extractInlineTutorImages(docId, threads)) await writeJson(documentTutorPath(docId), threads);
+  return threads;
 }
 
 export async function createTutorThread(docId: string, title: string | null = null): Promise<TutorThread> {
@@ -362,6 +429,7 @@ export async function deleteTutorThread(docId: string, threadId: string): Promis
     const threads = await readTutorThreads(docId);
     const next = threads.filter((t) => t.id !== threadId);
     await writeJson(documentTutorPath(docId), next);
+    await removeTutorImages(docId, threads.find((t) => t.id === threadId)?.messages ?? []);
   });
 }
 
