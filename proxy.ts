@@ -21,6 +21,9 @@ export function proxy(request: NextRequest) {
   });
 }
 
+// The manifest and icons stay public: browsers fetch the manifest without
+// credentials when installing to the home screen, and none of these reveal
+// anything (or cost anything) beyond the app's name and logo.
 export const config = {
-  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
+  matcher: ["/((?!_next/static|_next/image|favicon.ico|manifest\\.webmanifest$|apple-icon$|app-icon/(?:192|512)$).*)"],
 };
