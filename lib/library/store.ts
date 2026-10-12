@@ -192,6 +192,10 @@ export async function createDocument(params: {
   return meta;
 }
 
+export async function getDocumentSections(docId: string): Promise<Section[]> {
+  return (await readJson<Section[]>(documentSectionsPath(docId))) ?? [];
+}
+
 export async function getDocumentPages(docId: string): Promise<DocumentDetail["pages"]> {
   return (await readJson<DocumentDetail["pages"]>(documentPagesPath(docId))) ?? [];
 }
