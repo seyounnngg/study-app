@@ -1,4 +1,5 @@
 import ReactMarkdown from "react-markdown";
+import remarkCjkFriendly from "remark-cjk-friendly";
 import remarkGfm from "remark-gfm";
 import remarkMath from "remark-math";
 import rehypeKatex from "rehype-katex";
@@ -16,7 +17,37 @@ function normalizeModelMarkdown(text: string): string {
     .replace(/\\\(([\s\S]+?)\\\)/g, (_, m) => `$${m}$`);
 }
 
-export default function Markdown({ children, className }: { children: string; className?: string }) {
+// "(p.12)", "(p.3-5)", "(p.12, p.15)" citations (the tutor is asked to use
+// that form) become links the custom `a` renderer below turns into page
+// badges. Only the parenthesised form, so prose mentioning "p.12" in passing
+// is left alone.
+const CITATION_RE = /\(\s*(p\.\s?\d+(?:\s*[-–~]\s*\d+)?(?:\s*,\s*p\.\s?\d+(?:\s*[-–~]\s*\d+)?)*)\s*\)/g;
+const PAGE_HREF_PREFIX = "#page-";
+
+// A citation identical to the previous one is dropped: an answer about a
+// single page otherwise ends every line with the same badge.
+function linkPageCitations(text: string): string {
+  let previous = "";
+  return text.replace(CITATION_RE, (_, list: string) => {
+    const labels = list.split(",").map((item) => item.trim().replace(/\s+/g, ""));
+    const key = labels.join(",");
+    if (key === previous) return "";
+    previous = key;
+    return labels.map((label) => ` [${label}](${PAGE_HREF_PREFIX}${Number.parseInt(label.slice(2), 10)})`).join("");
+  });
+}
+
+export default function Markdown({
+  children,
+  className,
+  onPageClick,
+}: {
+  children: string;
+  className?: string;
+  // When set, "(p.N)" citations render as buttons that jump the PDF there.
+  onPageClick?: (pageNumber: number) => void;
+}) {
+  const source = normalizeModelMarkdown(children);
   return (
     // Headings are pinned to one modest size: the model mixes #/##/#### even
     // when told not to, and prose's default h1/h2 sizes dwarf the body text.
@@ -24,9 +55,32 @@ export default function Markdown({ children, className }: { children: string; cl
       className={`prose prose-invert prose-sm max-w-none prose-p:my-2 prose-headings:mt-5 prose-headings:mb-2 prose-headings:text-[0.95rem] prose-headings:font-semibold prose-headings:text-neutral-100 prose-ul:my-2 prose-ol:my-2 prose-li:my-0.5 prose-pre:bg-neutral-950 ${className ?? ""}`}
     >
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkMath]}
+        // remark-cjk-friendly: plain CommonMark won't close bold when the
+        // closing ** follows punctuation and precedes a letter, so
+        // **종단 시스템(end system)**을 or **"강조"**다 printed the asterisks.
+        remarkPlugins={[remarkGfm, remarkCjkFriendly, remarkMath]}
         rehypePlugins={[rehypeKatex]}
         components={{
+          // eslint-disable-next-line @typescript-eslint/no-unused-vars -- must be destructured out so it isn't spread onto the DOM <a>
+          a: ({ node, href, children: linkChildren, ...props }) => {
+            if (onPageClick && href?.startsWith(PAGE_HREF_PREFIX)) {
+              const page = Number.parseInt(href.slice(PAGE_HREF_PREFIX.length), 10);
+              return (
+                <button
+                  type="button"
+                  onClick={() => onPageClick(page)}
+                  className="mx-0.5 inline-block rounded bg-neutral-800 px-1.5 py-0 align-baseline text-xs leading-5 text-neutral-300 no-underline hover:bg-neutral-700"
+                >
+                  {linkChildren}
+                </button>
+              );
+            }
+            return (
+              <a href={href} target="_blank" rel="noreferrer" {...props}>
+                {linkChildren}
+              </a>
+            );
+          },
           // A wide table in a narrow panel would otherwise either force the
           // whole layout wider or get crushed into unreadably tiny, wrapped
           // columns — scope the overflow to just the table so it keeps its
@@ -45,7 +99,7 @@ export default function Markdown({ children, className }: { children: string; cl
           ),
         }}
       >
-        {normalizeModelMarkdown(children)}
+        {onPageClick ? linkPageCitations(source) : source}
       </ReactMarkdown>
     </div>
   );

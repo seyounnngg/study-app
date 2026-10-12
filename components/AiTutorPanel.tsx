@@ -11,6 +11,8 @@ interface AiTutorPanelProps {
   onClearQuote: () => void;
   initialThreads: TutorThread[];
   onThreadsChange: (threads: TutorThread[]) => void;
+  currentPage?: number;
+  onJumpToPage?: (pageNumber: number) => void;
 }
 
 // A "새 채팅" click (or the first message sent with nothing selected) needs a
@@ -38,7 +40,15 @@ function sortByRecent(threads: TutorThread[]): TutorThread[] {
   return [...threads].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
 }
 
-export default function AiTutorPanel({ docId, quote, onClearQuote, initialThreads, onThreadsChange }: AiTutorPanelProps) {
+export default function AiTutorPanel({
+  docId,
+  quote,
+  onClearQuote,
+  initialThreads,
+  onThreadsChange,
+  currentPage,
+  onJumpToPage,
+}: AiTutorPanelProps) {
   const [threads, setThreads] = useState<TutorThread[]>(initialThreads);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(() => sortByRecent(initialThreads)[0]?.id ?? null);
   // Showing the thread list and showing a conversation are mutually
@@ -230,6 +240,7 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
           title: isPersisted ? undefined : draftTitle ?? undefined,
           question: text || "이미지를 보고 설명해줘",
           quote: sentQuote ?? undefined,
+          currentPage,
           history: priorMessages.map((m) => ({ role: m.role, content: m.content })),
           image: sentAttachment
             ? { mimeType: sentAttachment.mimeType, data: sentAttachment.dataUrl.split(",")[1] }
@@ -404,7 +415,7 @@ export default function AiTutorPanel({ docId, quote, onClearQuote, initialThread
                         : "max-w-full min-w-0 rounded-2xl rounded-tl-sm border border-white/[0.07] bg-neutral-900/70 px-3.5 py-2 text-sm text-neutral-200"
                     }
                   >
-                    {m.role === "assistant" ? <Markdown>{m.content}</Markdown> : m.content}
+                    {m.role === "assistant" ? <Markdown onPageClick={onJumpToPage}>{m.content}</Markdown> : m.content}
                   </div>
                 )}
                 {m.role === "assistant" && m.provider && (

@@ -162,27 +162,59 @@ export interface TutorHistoryTurn {
   content: string;
 }
 
+// The latest turns go in verbatim; anything older only as a one-line
+// excerpt. Sending a long thread's full history on every question made each
+// answer slower and pricier the longer the chat got.
+const TUTOR_RECENT_TURNS = 10;
+const TUTOR_OLDER_TURNS = 20;
+const TUTOR_TURN_MAX_CHARS = 4000;
+const TUTOR_OLDER_EXCERPT_CHARS = 150;
+
+function historyBlocks(history: TutorHistoryTurn[]): { older: string; recent: string } {
+  const label = (t: TutorHistoryTurn) => (t.role === "user" ? "학생" : "AI 튜터");
+  const oneLine = (text: string, max: number) => {
+    const flat = text.replace(/\s+/g, " ").trim();
+    return flat.length > max ? `${flat.slice(0, max)}…` : flat;
+  };
+  const recentTurns = history.slice(-TUTOR_RECENT_TURNS);
+  const olderTurns = history.slice(0, -TUTOR_RECENT_TURNS).slice(-TUTOR_OLDER_TURNS);
+  return {
+    older: olderTurns.map((t) => `- ${label(t)}: ${oneLine(t.content, TUTOR_OLDER_EXCERPT_CHARS)}`).join("\n"),
+    recent: recentTurns
+      .map((t) => {
+        const content = t.content.length > TUTOR_TURN_MAX_CHARS ? `${t.content.slice(0, TUTOR_TURN_MAX_CHARS)}…` : t.content;
+        return `${label(t)}: ${content}`;
+      })
+      .join("\n"),
+  };
+}
+
 export function tutorPrompt(params: {
   context: string;
+  contextNote?: string;
+  currentPage?: number;
   quote?: string;
   history: TutorHistoryTurn[];
   question: string;
   hasImage?: boolean;
 }): string {
-  const { context, quote, history, question, hasImage } = params;
-  const historyBlock = history.map((turn) => `${turn.role === "user" ? "학생" : "AI 튜터"}: ${turn.content}`).join("\n");
+  const { context, contextNote, currentPage, quote, history, question, hasImage } = params;
+  const { older, recent } = historyBlocks(history);
 
   return [
     "당신은 대학 강의자료를 바탕으로 학생의 질문에 답하는 AI 튜터입니다.",
     "먼저 아래 강의자료 내용을 최대한 활용해서 답변하세요. 강의자료에 없는 내용이거나 자료만으로는 충분히 답할 수 없는 질문이면 너가 알고 있는 일반 지식으로 답변해도 되지만, 그 경우 강의자료에는 없는 내용이라는 걸 답변에 짧게 알려주세요.",
     "친절하고 이해하기 쉽게 설명하고, 필요하면 예시를 들어주세요. 마크다운 서식(목록, **굵게** 등)을 적절히 활용하세요. 수식은 반드시 $...$(인라인) 또는 $$...$$(블록) 형식의 LaTeX로 쓰고, \\( \\)나 \\[ \\] 형식은 쓰지 마세요. 표 셀 안에서 줄바꿈이 필요해도 <br> 같은 HTML 태그는 쓰지 마세요.",
+    "강의자료의 각 구간 앞에는 [p.페이지] 표시가 있습니다. 강의자료 내용을 근거로 설명한 문장이나 항목 끝에는 그 근거 페이지를 (p.12) 또는 (p.12, p.15) 형식으로 붙이세요. 같은 페이지를 연달아 반복하지는 말고, 강의자료에 없는 일반 지식에는 붙이지 마세요.",
+    ...(currentPage ? [`학생은 지금 PDF의 p.${currentPage}를 보고 있습니다. "이거", "여기"처럼 가리키는 말은 이 페이지를 기준으로 해석하세요.`] : []),
     ...(hasImage ? ["학생이 이미지를 함께 첨부했습니다 — 이미지 내용을 확인하고 질문에 반영해서 답변하세요."] : []),
     "",
-    "--- 강의자료 전체 번역 ---",
+    `--- 강의자료 번역${contextNote ? ` (${contextNote})` : ""} ---`,
     context || "(아직 번역된 내용이 없습니다)",
     "",
     ...(quote ? ["--- 학생이 강조해서 물어보는 부분 ---", quote, ""] : []),
-    ...(historyBlock ? ["--- 이전 대화 ---", historyBlock, ""] : []),
+    ...(older ? ["--- 더 이전 대화 (요약) ---", older, ""] : []),
+    ...(recent ? ["--- 최근 대화 ---", recent, ""] : []),
     "--- 학생의 새 질문 ---",
     question,
   ].join("\n");
