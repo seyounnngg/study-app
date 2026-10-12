@@ -10,7 +10,8 @@ import UploadDialog from "@/components/UploadForm";
 import NameEditor from "@/components/NameEditor";
 import ItemMenu, { useOpenMenu } from "@/components/ItemMenu";
 import FolderPicker from "@/components/FolderPicker";
-import { FolderIcon, FileIcon, SortIcon, ChevronDownIcon, ChevronRightIcon } from "@/components/icons";
+import LibrarySearchResults from "@/components/LibrarySearchResults";
+import { FolderIcon, FileIcon, SortIcon, ChevronDownIcon, ChevronRightIcon, SearchIcon, CloseIcon } from "@/components/icons";
 import type { DocumentMeta, Folder } from "@/lib/library/types";
 
 // pdfjs-dist (via react-pdf) reads browser-only APIs (DOMMatrix) at import
@@ -202,6 +203,8 @@ function HomeContent() {
   const [newFolderName, setNewFolderName] = useState("");
   const [folderSubmitting, setFolderSubmitting] = useState(false);
   const [sortBy, setSortBy] = useState<SortBy>("name");
+  const [searchQuery, setSearchQuery] = useState("");
+  const searching = searchQuery.trim().length >= 2;
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [moveTarget, setMoveTarget] = useState<MoveTarget | null>(null);
   const menu = useOpenMenu();
@@ -336,126 +339,151 @@ function HomeContent() {
             <ProviderStatusBadge />
           </div>
         </div>
+        <div className="relative ml-3 w-full max-w-64">
+          <SearchIcon className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-neutral-500" />
+          <input
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            onKeyDown={(e) => e.key === "Escape" && setSearchQuery("")}
+            placeholder="모든 자료에서 검색"
+            className="w-full rounded-lg border border-white/[0.08] bg-neutral-900/70 py-1.5 pl-8 pr-7 text-sm text-neutral-200 outline-none transition-colors placeholder:text-neutral-600 hover:border-white/[0.16] focus:border-indigo-500"
+          />
+          {searchQuery && (
+            <button
+              onClick={() => setSearchQuery("")}
+              aria-label="검색 지우기"
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-neutral-500 hover:text-neutral-300"
+            >
+              <CloseIcon className="h-3.5 w-3.5" />
+            </button>
+          )}
+        </div>
       </header>
 
       <main className="mx-auto max-w-4xl px-5 py-8">
-        <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <button
-              onClick={() => goToBreadcrumb(-1)}
-              className={
-                folderPath.length === 0
-                  ? "text-xl font-semibold tracking-tight"
-                  : "rounded-md px-1.5 py-0.5 text-sm text-neutral-500 transition-colors hover:bg-neutral-900 hover:text-neutral-200"
-              }
-            >
-              자료실
-            </button>
-            {folderPath.map((folder, i) => (
-              <span key={folder.id} className="flex items-center gap-1.5">
-                <ChevronRightIcon className="h-3.5 w-3.5 text-neutral-700" />
-                {i === folderPath.length - 1 ? (
-                  <NameEditor
-                    value={folder.name}
-                    onSave={(name) => handleRenameFolder(folder.id, name)}
-                    className="text-xl font-semibold tracking-tight"
-                  />
-                ) : (
-                  <button
-                    onClick={() => goToBreadcrumb(i)}
-                    className="rounded-md px-1.5 py-0.5 text-sm text-neutral-500 transition-colors hover:bg-neutral-900 hover:text-neutral-200"
-                  >
-                    {folder.name}
-                  </button>
-                )}
-              </span>
-            ))}
-          </div>
-
-          <div className="relative flex items-center gap-1.5 text-neutral-500">
-            <SortIcon className="pointer-events-none absolute left-2.5 h-3.5 w-3.5" />
-            <select
-              value={sortBy}
-              onChange={(e) => setSortBy(e.target.value as SortBy)}
-              className="appearance-none rounded-lg border border-white/[0.08] bg-neutral-900/70 py-1.5 pl-8 pr-7 text-sm text-neutral-300 outline-none transition-colors hover:border-white/[0.16] focus:border-indigo-500"
-            >
-              <option value="name">이름순</option>
-              <option value="newest">최신순</option>
-              <option value="oldest">오래된순</option>
-            </select>
-            <ChevronDownIcon className="pointer-events-none absolute right-2 h-3.5 w-3.5" />
-          </div>
-        </div>
-
-        <div className="mb-3 flex items-center gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">폴더</h2>
-          {subfolders.length > 0 && <span className="text-xs text-neutral-700">{subfolders.length}</span>}
-        </div>
-        <div className="mb-10 grid grid-cols-[repeat(auto-fill,12rem)] gap-4">
-          <CreateMenu onCreateFolder={() => setCreatingFolder(true)} onUpload={() => setShowUpload(true)} />
-          {creatingFolder && (
-            <div className="flex flex-col gap-2.5 rounded-2xl border border-white/[0.07] bg-neutral-900/40 p-3">
-              <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/[0.14] to-amber-500/[0.03]">
-                <FolderIcon className="h-9 w-9 text-amber-400/90" />
+        {searching ? (
+          <LibrarySearchResults query={searchQuery} />
+        ) : (
+          <>
+            <div className="mb-8 flex flex-wrap items-center justify-between gap-3">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  onClick={() => goToBreadcrumb(-1)}
+                  className={
+                    folderPath.length === 0
+                      ? "text-xl font-semibold tracking-tight"
+                      : "rounded-md px-1.5 py-0.5 text-sm text-neutral-500 transition-colors hover:bg-neutral-900 hover:text-neutral-200"
+                  }
+                >
+                  자료실
+                </button>
+                {folderPath.map((folder, i) => (
+                  <span key={folder.id} className="flex items-center gap-1.5">
+                    <ChevronRightIcon className="h-3.5 w-3.5 text-neutral-700" />
+                    {i === folderPath.length - 1 ? (
+                      <NameEditor
+                        value={folder.name}
+                        onSave={(name) => handleRenameFolder(folder.id, name)}
+                        className="text-xl font-semibold tracking-tight"
+                      />
+                    ) : (
+                      <button
+                        onClick={() => goToBreadcrumb(i)}
+                        className="rounded-md px-1.5 py-0.5 text-sm text-neutral-500 transition-colors hover:bg-neutral-900 hover:text-neutral-200"
+                      >
+                        {folder.name}
+                      </button>
+                    )}
+                  </span>
+                ))}
               </div>
-              <input
-                autoFocus
-                value={newFolderName}
-                onChange={(e) => setNewFolderName(e.target.value)}
-                onBlur={handleCreateFolder}
-                onKeyDown={(e) => e.key === "Enter" && handleCreateFolder()}
-                placeholder="폴더 이름"
-                className="w-full rounded-lg border border-white/[0.12] bg-neutral-950 px-2 py-1.5 text-center text-sm outline-none focus:border-indigo-500"
-              />
-            </div>
-          )}
-          {sortItems(subfolders, sortBy).map((folder) => (
-            <FolderCard
-              key={folder.id}
-              folder={folder}
-              menuOpen={menu.isOpen(folder.id)}
-              onMenuOpenChange={(open) => menu.toggle(folder.id, open)}
-              onOpen={() => openFolder(folder)}
-              onSaveName={(name) => handleRenameFolder(folder.id, name)}
-              onMove={() => setMoveTarget({ type: "folder", id: folder.id, name: folder.name })}
-              onDelete={() => handleDeleteFolder(folder.id, folder.name)}
-              renaming={renamingId === folder.id}
-              onRenamingChange={(v) => setRenamingId(v ? folder.id : null)}
-            />
-          ))}
-          {subfolders.length === 0 && !creatingFolder && (
-            <div className="col-span-full flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/[0.08] py-8 text-neutral-600">
-              <FolderIcon className="h-6 w-6 opacity-50" />
-              <p className="text-sm">하위 폴더가 없어요</p>
-            </div>
-          )}
-        </div>
 
-        <div className="mb-3 flex items-center gap-2">
-          <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">문서</h2>
-          {documents.length > 0 && <span className="text-xs text-neutral-700">{documents.length}</span>}
-        </div>
-        <div className="grid grid-cols-[repeat(auto-fill,12rem)] gap-4">
-          {sortItems(documents, sortBy).map((doc) => (
-            <DocumentCard
-              key={doc.id}
-              doc={doc}
-              menuOpen={menu.isOpen(doc.id)}
-              onMenuOpenChange={(open) => menu.toggle(doc.id, open)}
-              onSaveName={(name) => handleRenameDocument(doc.id, name)}
-              onMove={() => setMoveTarget({ type: "document", id: doc.id, name: doc.name })}
-              onDelete={() => handleDeleteDocument(doc.id, doc.name)}
-              renaming={renamingId === doc.id}
-              onRenamingChange={(v) => setRenamingId(v ? doc.id : null)}
-            />
-          ))}
-          {documents.length === 0 && (
-            <div className="col-span-full flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/[0.08] py-8 text-neutral-600">
-              <FileIcon className="h-6 w-6 opacity-50" />
-              <p className="text-sm">문서가 없어요</p>
+              <div className="relative flex items-center gap-1.5 text-neutral-500">
+                <SortIcon className="pointer-events-none absolute left-2.5 h-3.5 w-3.5" />
+                <select
+                  value={sortBy}
+                  onChange={(e) => setSortBy(e.target.value as SortBy)}
+                  className="appearance-none rounded-lg border border-white/[0.08] bg-neutral-900/70 py-1.5 pl-8 pr-7 text-sm text-neutral-300 outline-none transition-colors hover:border-white/[0.16] focus:border-indigo-500"
+                >
+                  <option value="name">이름순</option>
+                  <option value="newest">최신순</option>
+                  <option value="oldest">오래된순</option>
+                </select>
+                <ChevronDownIcon className="pointer-events-none absolute right-2 h-3.5 w-3.5" />
+              </div>
             </div>
-          )}
-        </div>
+
+            <div className="mb-3 flex items-center gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">폴더</h2>
+              {subfolders.length > 0 && <span className="text-xs text-neutral-700">{subfolders.length}</span>}
+            </div>
+            <div className="mb-10 grid grid-cols-[repeat(auto-fill,12rem)] gap-4">
+              <CreateMenu onCreateFolder={() => setCreatingFolder(true)} onUpload={() => setShowUpload(true)} />
+              {creatingFolder && (
+                <div className="flex flex-col gap-2.5 rounded-2xl border border-white/[0.07] bg-neutral-900/40 p-3">
+                  <div className="flex aspect-video w-full items-center justify-center rounded-xl bg-gradient-to-br from-amber-500/[0.14] to-amber-500/[0.03]">
+                    <FolderIcon className="h-9 w-9 text-amber-400/90" />
+                  </div>
+                  <input
+                    autoFocus
+                    value={newFolderName}
+                    onChange={(e) => setNewFolderName(e.target.value)}
+                    onBlur={handleCreateFolder}
+                    onKeyDown={(e) => e.key === "Enter" && handleCreateFolder()}
+                    placeholder="폴더 이름"
+                    className="w-full rounded-lg border border-white/[0.12] bg-neutral-950 px-2 py-1.5 text-center text-sm outline-none focus:border-indigo-500"
+                  />
+                </div>
+              )}
+              {sortItems(subfolders, sortBy).map((folder) => (
+                <FolderCard
+                  key={folder.id}
+                  folder={folder}
+                  menuOpen={menu.isOpen(folder.id)}
+                  onMenuOpenChange={(open) => menu.toggle(folder.id, open)}
+                  onOpen={() => openFolder(folder)}
+                  onSaveName={(name) => handleRenameFolder(folder.id, name)}
+                  onMove={() => setMoveTarget({ type: "folder", id: folder.id, name: folder.name })}
+                  onDelete={() => handleDeleteFolder(folder.id, folder.name)}
+                  renaming={renamingId === folder.id}
+                  onRenamingChange={(v) => setRenamingId(v ? folder.id : null)}
+                />
+              ))}
+              {subfolders.length === 0 && !creatingFolder && (
+                <div className="col-span-full flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/[0.08] py-8 text-neutral-600">
+                  <FolderIcon className="h-6 w-6 opacity-50" />
+                  <p className="text-sm">하위 폴더가 없어요</p>
+                </div>
+              )}
+            </div>
+
+            <div className="mb-3 flex items-center gap-2">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-neutral-500">문서</h2>
+              {documents.length > 0 && <span className="text-xs text-neutral-700">{documents.length}</span>}
+            </div>
+            <div className="grid grid-cols-[repeat(auto-fill,12rem)] gap-4">
+              {sortItems(documents, sortBy).map((doc) => (
+                <DocumentCard
+                  key={doc.id}
+                  doc={doc}
+                  menuOpen={menu.isOpen(doc.id)}
+                  onMenuOpenChange={(open) => menu.toggle(doc.id, open)}
+                  onSaveName={(name) => handleRenameDocument(doc.id, name)}
+                  onMove={() => setMoveTarget({ type: "document", id: doc.id, name: doc.name })}
+                  onDelete={() => handleDeleteDocument(doc.id, doc.name)}
+                  renaming={renamingId === doc.id}
+                  onRenamingChange={(v) => setRenamingId(v ? doc.id : null)}
+                />
+              ))}
+              {documents.length === 0 && (
+                <div className="col-span-full flex flex-col items-center gap-2 rounded-2xl border border-dashed border-white/[0.08] py-8 text-neutral-600">
+                  <FileIcon className="h-6 w-6 opacity-50" />
+                  <p className="text-sm">문서가 없어요</p>
+                </div>
+              )}
+            </div>
+          </>
+        )}
       </main>
 
       {showUpload && (
