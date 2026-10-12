@@ -208,8 +208,10 @@ function HomeContent() {
 
   // Adjust state during render (not an effect) on folderId change — this
   // codebase's established pattern for prop/URL-driven resets.
+  // Browser only: this also runs once during server rendering, where a
+  // relative fetch URL throws (an unhandled rejection in the server logs).
   const [lastLoadedFolderId, setLastLoadedFolderId] = useState<string | null | undefined>(undefined);
-  if (lastLoadedFolderId !== currentFolderId) {
+  if (typeof window !== "undefined" && lastLoadedFolderId !== currentFolderId) {
     setLastLoadedFolderId(currentFolderId);
     const folderQuery = currentFolderId === null ? "" : `?parentId=${currentFolderId}`;
     fetch(`/api/library/folders${folderQuery}`)

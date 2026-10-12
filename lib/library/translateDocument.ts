@@ -5,7 +5,7 @@ import { batchTranslatePrompt } from "@/lib/ai/prompts";
 import { translatePage } from "@/lib/ai/tasks";
 import type { ExtractedPage } from "@/lib/pdf/extractPages";
 import { explainSectionsBatch } from "@/lib/library/explainSections";
-import { appendSections, getDocumentPages, updateDocumentStatus } from "@/lib/library/store";
+import { appendSections, getDocumentPages, getDocumentSections, updateDocumentStatus } from "@/lib/library/store";
 import type { Section } from "@/lib/library/types";
 
 export function chunkPages(pages: ExtractedPage[], maxChars: number): ExtractedPage[][] {
@@ -161,46 +161,95 @@ export async function retranslateSection(docId: string, sectionPages: number[], 
   };
 }
 
-export async function translateDocument(docId: string): Promise<void> {
-  const pages = (await getDocumentPages(docId)).filter((p) => !p.scanned);
-  if (pages.length === 0) {
-    await updateDocumentStatus(docId, "ready");
-    return;
+const FAILED_PREFIX = "이 페이지 번역에 실패했습니다:";
+
+function batchByChars(sections: Section[], maxChars: number): Section[][] {
+  const batches: Section[][] = [];
+  let current: Section[] = [];
+  let chars = 0;
+  for (const section of sections) {
+    if (current.length > 0 && chars + section.translatedText.length > maxChars) {
+      batches.push(current);
+      current = [];
+      chars = 0;
+    }
+    current.push(section);
+    chars += section.translatedText.length;
   }
+  if (current.length > 0) batches.push(current);
+  return batches;
+}
 
-  const chunks = chunkPages(pages, config.libraryChunkMaxChars);
-  // Two Gemini projects, each chunk tries both (order alternated per chunk
-  // so load still spreads evenly under sustained use) before ever paying
-  // for OpenAI — a single project hitting its free-tier rate limit doesn't
-  // mean the other one is out too.
-  const translateKeyPair = [config.geminiApiKeyTranslateA, config.geminiApiKeyTranslateB];
+// The latest run per document. A full re-generate (or a resume racing one)
+// starts a new run; an older run notices it's been superseded and stops
+// before appending, so two runs never interleave sections into one file.
+const activeRuns = new Map<string, symbol>();
 
-  // Each chunk's easy explanations are made in one batched request on the
-  // EXPLAIN keys while the next chunk translates on the TRANSLATE keys.
-  const explainJobs: Promise<void>[] = [];
+// Translates every page not yet covered by a section. On a fresh upload or a
+// full re-generate that's all of them; after a server restart mid-translation
+// (see instrumentation.ts) it's only what the interrupted run hadn't finished.
+export async function translateDocument(docId: string): Promise<void> {
+  const run = Symbol(docId);
+  activeRuns.set(docId, run);
+  const superseded = () => activeRuns.get(docId) !== run;
 
-  for (const [i, chunk] of chunks.entries()) {
-    try {
-      const keysForChunk = i % 2 === 0 ? translateKeyPair : [...translateKeyPair].reverse();
-      const sections = await translateChunk(chunk, keysForChunk);
-      await appendSections(docId, sections);
+  try {
+    const existing = await getDocumentSections(docId);
+    const done = new Set(existing.flatMap((s) => s.pages));
+    const pages = (await getDocumentPages(docId)).filter((p) => !p.scanned && !done.has(p.pageNumber));
+    const chunks = chunkPages(pages, config.libraryChunkMaxChars);
+
+    // Each chunk's easy explanations are made in one batched request on the
+    // EXPLAIN keys while translation carries on with the TRANSLATE keys.
+    const explainJobs: Promise<void>[] = [];
+    const queueExplain = (sections: Section[]) =>
       explainJobs.push(
         explainSectionsBatch(docId, sections).catch((err) =>
           console.error(`[library] batch explain failed for ${docId}:`, err),
         ),
       );
-    } catch (err) {
-      const message = err instanceof Error ? err.message : String(err);
-      const errorSections: Section[] = chunk.map((page) => ({
-        id: randomUUID(),
-        pages: [page.pageNumber],
-        translatedText: `이 페이지 번역에 실패했습니다: ${message}`,
-        translateMeta: { provider: "gemini", model: "-", durationMs: 0, fellBack: false },
-      }));
-      await appendSections(docId, errorSections);
-    }
-  }
 
-  await Promise.all(explainJobs);
-  await updateDocumentStatus(docId, "ready");
+    // On a resume, sections saved before the restart may have lost their
+    // batched explanation along with the process — redo those in batches.
+    const unexplained = existing.filter((s) => !s.explain && !s.translatedText.startsWith(FAILED_PREFIX));
+    for (const batch of batchByChars(unexplained, config.libraryChunkMaxChars)) queueExplain(batch);
+
+    async function translateOne(chunk: ExtractedPage[], keys: string[]) {
+      try {
+        const sections = await translateChunk(chunk, keys);
+        if (superseded()) return;
+        await appendSections(docId, sections);
+        queueExplain(sections);
+      } catch (err) {
+        if (superseded()) return;
+        const message = err instanceof Error ? err.message : String(err);
+        const errorSections: Section[] = chunk.map((page) => ({
+          id: randomUUID(),
+          pages: [page.pageNumber],
+          translatedText: `${FAILED_PREFIX} ${message}`,
+          translateMeta: { provider: "gemini", model: "-", durationMs: 0, fellBack: false },
+        }));
+        await appendSections(docId, errorSections);
+      }
+    }
+
+    // Two workers, one per translation project, each pulling the next chunk
+    // off a shared queue — roughly halves the time for long documents. Each
+    // leads with its own key and falls back to the other's. Sections land
+    // out of page order, which is fine: every reader sorts by page.
+    let next = 0;
+    async function worker(keys: string[]) {
+      while (next < chunks.length && !superseded()) {
+        const chunk = chunks[next++];
+        await translateOne(chunk, keys);
+      }
+    }
+    const { geminiApiKeyTranslateA: a, geminiApiKeyTranslateB: b } = config;
+    await Promise.all([worker([a, b]), worker([b, a])]);
+
+    await Promise.all(explainJobs);
+    if (!superseded()) await updateDocumentStatus(docId, "ready");
+  } finally {
+    if (!superseded()) activeRuns.delete(docId);
+  }
 }
