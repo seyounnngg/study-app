@@ -76,7 +76,10 @@ export interface ConceptsData {
 
 export interface TutorAttachment {
   mimeType: string;
-  dataUrl: string;
+  // Saved images are files served from `url`. `dataUrl` is the inline form:
+  // the not-yet-sent preview in the browser, and how older chats stored them.
+  url?: string;
+  dataUrl?: string;
 }
 
 export interface TutorMessage {

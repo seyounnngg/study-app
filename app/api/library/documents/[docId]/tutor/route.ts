@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { tutorPrompt, type TutorHistoryTurn } from "@/lib/ai/prompts";
 import { nextConceptsTutorKeys } from "@/lib/ai/keyPairs";
-import { appendTutorMessages, createTutorThread, getDocument } from "@/lib/library/store";
+import { appendTutorMessages, createTutorThread, getDocument, saveTutorImage } from "@/lib/library/store";
 import type { AiImage } from "@/lib/ai/types";
 import { buildTutorContext } from "@/lib/library/tutorContext";
 import type { TutorMessage } from "@/lib/library/types";
@@ -66,7 +66,7 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
       role: "user",
       content: question,
       quote,
-      image: image ? { mimeType: image.mimeType, dataUrl: `data:${image.mimeType};base64,${image.data}` } : undefined,
+      image: image ? { mimeType: image.mimeType, url: await saveTutorImage(docId, image.mimeType, image.data) } : undefined,
     };
     const assistantMessage: TutorMessage = {
       role: "assistant",

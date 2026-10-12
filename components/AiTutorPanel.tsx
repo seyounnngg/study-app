@@ -243,7 +243,7 @@ export default function AiTutorPanel({
           currentPage,
           history: priorMessages.map((m) => ({ role: m.role, content: m.content })),
           image: sentAttachment
-            ? { mimeType: sentAttachment.mimeType, data: sentAttachment.dataUrl.split(",")[1] }
+            ? { mimeType: sentAttachment.mimeType, data: (sentAttachment.dataUrl ?? "").split(",")[1] }
             : undefined,
         }),
       });
@@ -398,7 +398,7 @@ export default function AiTutorPanel({
                 )}
                 {m.image && (
                   // eslint-disable-next-line @next/next/no-img-element -- ephemeral chat attachment, not a static asset
-                  <img src={m.image.dataUrl} alt="첨부 이미지" className="max-h-40 rounded-lg border border-white/[0.08]" />
+                  <img src={m.image.url ?? m.image.dataUrl} alt="첨부 이미지" className="max-h-40 rounded-lg border border-white/[0.08]" />
                 )}
                 {m.content && (
                   // max-w-full: as a flex item of the column above with
