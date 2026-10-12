@@ -58,6 +58,7 @@ export default function DocumentViewer({ docId }: { docId: string }) {
   const [detail, setDetail] = useState<DocumentDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [scrollTarget, setScrollTarget] = useState<ScrollTarget | null>(null);
+  const [viewedPage, setViewedPage] = useState(1);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [pollNonce, setPollNonce] = useState(0);
@@ -221,7 +222,13 @@ export default function DocumentViewer({ docId }: { docId: string }) {
 
       <div ref={selectableRef} className="flex min-h-0 min-w-0 flex-1">
         <SplitLayout
-          left={<LibraryPdfPane fileUrl={`/api/library/documents/${docId}/file`} scrollTarget={scrollTarget} />}
+          left={
+            <LibraryPdfPane
+              fileUrl={`/api/library/documents/${docId}/file`}
+              scrollTarget={scrollTarget}
+              onPageChange={setViewedPage}
+            />
+          }
           right={
             <div className="flex h-full flex-col bg-neutral-950">
               {/* overflow-x-auto + shrink-0/whitespace-nowrap on each button:
@@ -315,6 +322,8 @@ export default function DocumentViewer({ docId }: { docId: string }) {
                     onClearQuote={() => setPendingQuote(null)}
                     initialThreads={detail.tutorThreads}
                     onThreadsChange={handleTutorThreadsChange}
+                    currentPage={viewedPage}
+                    onJumpToPage={handleJumpToPage}
                   />
                 </div>
               </div>

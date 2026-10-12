@@ -4,9 +4,9 @@ import { tutorPrompt, type TutorHistoryTurn } from "@/lib/ai/prompts";
 import { nextConceptsTutorKeys } from "@/lib/ai/keyPairs";
 import { appendTutorMessages, createTutorThread, getDocument } from "@/lib/library/store";
 import type { AiImage } from "@/lib/ai/types";
+import { buildTutorContext } from "@/lib/library/tutorContext";
 import type { TutorMessage } from "@/lib/library/types";
 
-const MAX_CONTEXT_CHARS = 24000;
 const MAX_IMAGE_BASE64_CHARS = 8_000_000;
 
 export async function POST(request: Request, ctx: RouteContext<"/api/library/documents/[docId]/tutor">) {
@@ -49,18 +49,12 @@ export async function POST(request: Request, ctx: RouteContext<"/api/library/doc
     return NextResponse.json({ error: "문서를 찾을 수 없습니다." }, { status: 404 });
   }
 
-  const fullContext = [...document.sections]
-    .sort((a, b) => Math.min(...a.pages) - Math.min(...b.pages))
-    .map((s) => s.translatedText)
-    .join("\n\n");
-  const context =
-    fullContext.length > MAX_CONTEXT_CHARS
-      ? `${fullContext.slice(0, MAX_CONTEXT_CHARS)}\n...(자료가 길어 일부 생략)`
-      : fullContext;
+  const currentPage = Number.isInteger(body?.currentPage) && body.currentPage > 0 ? (body.currentPage as number) : undefined;
+  const { context, note: contextNote } = buildTutorContext(document.sections, currentPage);
 
   try {
     const result = await runWithFallback(
-      tutorPrompt({ context, quote, history, question, hasImage: !!image }),
+      tutorPrompt({ context, contextNote, currentPage, quote, history, question, hasImage: !!image }),
       image,
       nextConceptsTutorKeys(),
     );

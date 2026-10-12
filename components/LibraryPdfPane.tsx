@@ -16,6 +16,8 @@ export interface ScrollTarget {
 interface LibraryPdfPaneProps {
   fileUrl: string;
   scrollTarget: ScrollTarget | null;
+  // Lets the AI tutor know which page the student is looking at.
+  onPageChange?: (pageNumber: number) => void;
 }
 
 // Rendering every page's <canvas> at once (react-pdf's default pattern for a
@@ -140,7 +142,7 @@ function escapeHtml(s: string) {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 }
 
-export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPaneProps) {
+export default function LibraryPdfPane({ fileUrl, scrollTarget, onPageChange }: LibraryPdfPaneProps) {
   const [scale, setScale] = useState(1.1);
   const [numPages, setNumPages] = useState<number | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -170,6 +172,10 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget }: LibraryPdfPane
   const pageRefs = useRef<Record<number, HTMLDivElement | null>>({});
   const ratiosRef = useRef<Map<number, number>>(new Map());
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    onPageChange?.(currentPage);
+  }, [currentPage, onPageChange]);
 
   useEffect(() => {
     if (!scrollTarget) return;
