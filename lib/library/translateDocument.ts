@@ -5,6 +5,7 @@ import { batchTranslatePrompt } from "@/lib/ai/prompts";
 import { translatePage } from "@/lib/ai/tasks";
 import type { ExtractedPage } from "@/lib/pdf/extractPages";
 import { explainSectionsBatch } from "@/lib/library/explainSections";
+import { ocrScannedPages } from "@/lib/library/ocrPages";
 import { appendSections, getDocumentPages, getDocumentSections, updateDocumentStatus } from "@/lib/library/store";
 import type { Section } from "@/lib/library/types";
 
@@ -194,6 +195,11 @@ export async function translateDocument(docId: string): Promise<void> {
   const superseded = () => activeRuns.get(docId) !== run;
 
   try {
+    // Pages without a text layer get read by Gemini first, then translated
+    // along with the rest.
+    await ocrScannedPages(docId).catch((err) => console.error(`[library] OCR failed for ${docId}:`, err));
+    if (superseded()) return;
+
     const existing = await getDocumentSections(docId);
     const done = new Set(existing.flatMap((s) => s.pages));
     const pages = (await getDocumentPages(docId)).filter((p) => !p.scanned && !done.has(p.pageNumber));

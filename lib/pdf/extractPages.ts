@@ -6,6 +6,10 @@ export interface ExtractedPage {
   text: string;
   truncated: boolean;
   scanned: boolean;
+  // Text came from Gemini reading the page image (it had no text layer).
+  ocr?: boolean;
+  // Gemini was already asked to read this page, so don't ask again.
+  ocrTried?: boolean;
 }
 
 export interface ExtractResult {
