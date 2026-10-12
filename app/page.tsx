@@ -21,7 +21,8 @@ type SortBy = "newest" | "oldest" | "name";
 
 function sortItems<T extends { name: string; createdAt: string }>(items: T[], sortBy: SortBy): T[] {
   const copy = [...items];
-  if (sortBy === "name") return copy.sort((a, b) => a.name.localeCompare(b.name, "ko"));
+  // numeric: "Chapter 2" sorts before "Chapter 10", like Finder does.
+  if (sortBy === "name") return copy.sort((a, b) => a.name.localeCompare(b.name, "ko", { numeric: true }));
   if (sortBy === "oldest") return copy.sort((a, b) => a.createdAt.localeCompare(b.createdAt));
   return copy.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
 }
@@ -200,7 +201,7 @@ function HomeContent() {
   const [creatingFolder, setCreatingFolder] = useState(false);
   const [newFolderName, setNewFolderName] = useState("");
   const [folderSubmitting, setFolderSubmitting] = useState(false);
-  const [sortBy, setSortBy] = useState<SortBy>("newest");
+  const [sortBy, setSortBy] = useState<SortBy>("name");
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [moveTarget, setMoveTarget] = useState<MoveTarget | null>(null);
   const menu = useOpenMenu();
@@ -376,9 +377,9 @@ function HomeContent() {
               onChange={(e) => setSortBy(e.target.value as SortBy)}
               className="appearance-none rounded-lg border border-white/[0.08] bg-neutral-900/70 py-1.5 pl-8 pr-7 text-sm text-neutral-300 outline-none transition-colors hover:border-white/[0.16] focus:border-indigo-500"
             >
+              <option value="name">이름순</option>
               <option value="newest">최신순</option>
               <option value="oldest">오래된순</option>
-              <option value="name">이름순</option>
             </select>
             <ChevronDownIcon className="pointer-events-none absolute right-2 h-3.5 w-3.5" />
           </div>
