@@ -107,7 +107,6 @@ function SectionCard({
 
   function handleRegenerate() {
     if (regenerating) return;
-    if (explain && !confirm("이 블록의 번역을 다시 생성할까요? 쉬운 설명도 함께 사라져요.")) return;
     setRegenerating(true);
     setRegenError(null);
     fetch(`/api/library/documents/${docId}/sections/${section.id}/retranslate`, { method: "POST" })

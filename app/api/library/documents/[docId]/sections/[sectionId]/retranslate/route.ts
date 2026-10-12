@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { retranslateSection } from "@/lib/library/translateDocument";
-import { getDocument, replaceSection } from "@/lib/library/store";
+import { explainSectionsBatch } from "@/lib/library/explainSections";
+import { getDocument, getDocumentSections, replaceSection } from "@/lib/library/store";
 
 export async function POST(
   _request: Request,
@@ -20,7 +21,12 @@ export async function POST(
   try {
     const replacement = await retranslateSection(docId, section.pages, section.title);
     await replaceSection(docId, sectionId, replacement);
-    return NextResponse.json({ section: replacement });
+    // Rebuild the easy explanation too, like a full translation does, so a
+    // block re-generate doesn't leave it behind. Best effort: if it fails the
+    // block still has its new translation and the explain button works.
+    await explainSectionsBatch(docId, [replacement]).catch(() => undefined);
+    const saved = (await getDocumentSections(docId)).find((s) => s.id === replacement.id);
+    return NextResponse.json({ section: saved ?? replacement });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return NextResponse.json({ error: message }, { status: 502 });
