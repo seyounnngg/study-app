@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { config } from "@/lib/config";
 import { runWithFallback } from "@/lib/ai/orchestrate";
-import { conceptsPrompt, singleConceptPrompt } from "@/lib/ai/prompts";
+import { conceptsPrompt, singleConceptPrompt, type ConceptSourceSection } from "@/lib/ai/prompts";
+import type { FallbackResult } from "@/lib/ai/types";
 import { nextConceptsTutorKeys } from "@/lib/ai/keyPairs";
 import { getDocument, getDocumentConcepts, replaceConcept, saveDocumentConcepts } from "@/lib/library/store";
 import type { Concept, ConceptsData } from "@/lib/library/types";
@@ -57,6 +59,18 @@ function parseConceptBlock(block: string): ParsedConcept | null {
   };
 }
 
+// Lenient variant for whole-document generation: skips a malformed block
+// instead of rejecting the lot, and drops the last block of a cut-off
+// response (it's incomplete).
+function parseConceptsLenient(raw: string, truncated: boolean): ParsedConcept[] {
+  const blocks = raw
+    .split("===CONCEPT===")
+    .map((b) => b.trim())
+    .filter(Boolean);
+  if (truncated) blocks.pop();
+  return blocks.map(parseConceptBlock).filter((c): c is ParsedConcept => c !== null);
+}
+
 export function parseConceptsResponse(raw: string): ParsedConcept[] | null {
   const blocks = raw
     .split("===CONCEPT===")
@@ -78,22 +92,74 @@ export async function generateConcepts(docId: string): Promise<ConceptsData> {
   if (!document) throw new Error(`문서를 찾을 수 없습니다: ${docId}`);
   if (document.sections.length === 0) throw new Error("아직 번역된 내용이 없습니다.");
 
-  const sortedSections = [...document.sections].sort((a, b) => Math.min(...a.pages) - Math.min(...b.pages));
-  const prompt = conceptsPrompt(
-    sortedSections.map((s) => ({ pages: s.pages, title: s.title, translatedText: s.translatedText })),
-  );
+  const sortedSections = [...document.sections]
+    .sort((a, b) => Math.min(...a.pages) - Math.min(...b.pages))
+    .map((s) => ({ pages: s.pages, title: s.title, translatedText: s.translatedText }));
 
-  const result = await runWithFallback(prompt, undefined, nextConceptsTutorKeys());
-  const parsed = parseConceptsResponse(result.text);
-  if (!parsed) throw new Error("개념을 생성하지 못했습니다. 잠시 후 다시 시도해주세요.");
+  // A long document in one request used to come back cut off, silently
+  // losing the concepts for its later pages. Generate per part instead
+  // (two at a time, one per CONCEPTS_TUTOR key) and stitch them together.
+  const groups = groupByChars(sortedSections, config.conceptGroupMaxChars);
+  const start = Date.now();
+  const results: ParsedConcept[][] = new Array(groups.length);
+  let firstResult: FallbackResult | null = null;
+  let next = 0;
+  async function worker() {
+    while (next < groups.length) {
+      const index = next++;
+      results[index] = await conceptsForGroup(groups[index], { index: index + 1, total: groups.length }, (r) => {
+        firstResult ??= r;
+      });
+    }
+  }
+  await Promise.all([worker(), worker()]);
+
+  const parsed = results.flat().sort((a, b) => Math.min(...a.pages) - Math.min(...b.pages));
+  if (parsed.length === 0 || !firstResult) throw new Error("개념을 생성하지 못했습니다. 잠시 후 다시 시도해주세요.");
+  const { provider, model } = firstResult as FallbackResult;
 
   const concepts: Concept[] = parsed.map((c) => ({ id: randomUUID(), ...c }));
-  const data: ConceptsData = {
-    concepts,
-    meta: { provider: result.provider, model: result.model, durationMs: result.durationMs },
-  };
+  const data: ConceptsData = { concepts, meta: { provider, model, durationMs: Date.now() - start } };
   await saveDocumentConcepts(docId, data);
   return data;
+}
+
+function groupByChars(sections: ConceptSourceSection[], maxChars: number): ConceptSourceSection[][] {
+  const groups: ConceptSourceSection[][] = [];
+  let current: ConceptSourceSection[] = [];
+  let chars = 0;
+  for (const section of sections) {
+    if (current.length > 0 && chars + section.translatedText.length > maxChars) {
+      groups.push(current);
+      current = [];
+      chars = 0;
+    }
+    current.push(section);
+    chars += section.translatedText.length;
+  }
+  if (current.length > 0) groups.push(current);
+  return groups;
+}
+
+// If the answer still gets cut off, split the part in half and ask again for
+// each half, so no page range is left without concepts.
+async function conceptsForGroup(
+  sections: ConceptSourceSection[],
+  part: { index: number; total: number },
+  onResult: (r: FallbackResult) => void,
+): Promise<ParsedConcept[]> {
+  const result = await runWithFallback(conceptsPrompt(sections, part), undefined, nextConceptsTutorKeys());
+  onResult(result);
+  const truncated = result.finishReason !== undefined && result.finishReason !== "stop";
+  if (truncated && sections.length > 1) {
+    const mid = Math.ceil(sections.length / 2);
+    const [first, second] = await Promise.all([
+      conceptsForGroup(sections.slice(0, mid), part, onResult),
+      conceptsForGroup(sections.slice(mid), part, onResult),
+    ]);
+    return [...first, ...second];
+  }
+  return parseConceptsLenient(result.text, truncated);
 }
 
 export async function regenerateConcept(docId: string, conceptId: string): Promise<Concept> {
