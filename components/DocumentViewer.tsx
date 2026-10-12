@@ -54,15 +54,26 @@ function useSelectionQuote(containerRef: RefObject<HTMLDivElement | null>) {
   return { selection, clear: () => setSelection(null) };
 }
 
-export default function DocumentViewer({ docId }: { docId: string }) {
+export default function DocumentViewer({
+  docId,
+  initialPage,
+  initialTab,
+}: {
+  docId: string;
+  initialPage?: number;
+  initialTab?: RightTab;
+}) {
   const [detail, setDetail] = useState<DocumentDetail | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [scrollTarget, setScrollTarget] = useState<ScrollTarget | null>(null);
+  // Applied by the PDF pane as soon as the document has loaded.
+  const [scrollTarget, setScrollTarget] = useState<ScrollTarget | null>(
+    initialPage ? { pageNumber: initialPage, nonce: 0 } : null,
+  );
   const [viewedPage, setViewedPage] = useState(1);
   const [editingName, setEditingName] = useState(false);
   const [nameDraft, setNameDraft] = useState("");
   const [pollNonce, setPollNonce] = useState(0);
-  const [rightTab, setRightTab] = useState<RightTab>("translate");
+  const [rightTab, setRightTab] = useState<RightTab>(initialTab ?? "translate");
   const [pendingQuote, setPendingQuote] = useState<string | null>(null);
   const [generatingConcepts, setGeneratingConcepts] = useState(false);
   const [conceptsError, setConceptsError] = useState<string | null>(null);

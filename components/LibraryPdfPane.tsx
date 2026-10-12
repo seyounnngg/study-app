@@ -189,9 +189,15 @@ export default function LibraryPdfPane({ fileUrl, scrollTarget, onPageChange }: 
     // position when the pane is shown again.
     const hidden = container.clientWidth === 0;
     const top = container.scrollTop + page.getBoundingClientRect().top - container.getBoundingClientRect().top;
-    container.scrollTo({ top, behavior: hidden ? "auto" : "smooth" });
+    // nonce 0 is the page a document was opened at (?page=N): land there
+    // directly rather than animating through every page before it.
+    container.scrollTo({ top, behavior: hidden || scrollTarget.nonce === 0 ? "auto" : "smooth" });
     container.dispatchEvent(new Event(SCROLL_ANCHOR_RESET_EVENT, { bubbles: true }));
-  }, [scrollTarget]);
+    // numPages/pageSize: a target set before the PDF finished loading
+    // (opening a document at ?page=N) has no page element yet, and then
+    // placeholders sized for a portrait page until page 1's real size
+    // arrives — so retry at each of those steps.
+  }, [scrollTarget, numPages, pageSize]);
 
   // Trackpad pinch arrives as a ctrlKey wheel event (the browser's own
   // gesture-to-wheel translation); touchscreen pinch arrives as real
