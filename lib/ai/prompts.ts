@@ -85,6 +85,18 @@ export function documentSummaryPrompt(fullTranslatedText: string): string {
   ].join("\n");
 }
 
+export function ocrPagesPrompt(pageNumbers: number[]): string {
+  return [
+    `첨부한 PDF에서 ${pageNumbers.map((n) => `${n}페이지`).join(", ")}의 글자를 읽어 그대로 옮겨 적으세요.`,
+    "번역하거나 요약하지 말고 원래 언어 그대로 적으세요. 제목, 본문, 목록 항목을 위에서 아래 순서대로 한 줄씩 쓰고, 목록 항목은 줄 앞에 '•'를 붙이세요.",
+    "도식 안의 짧은 라벨이나 페이지 번호/머리글·바닥글은 빼세요. 읽을 글자가 없는 페이지는 내용 없이 구분선 줄만 쓰세요.",
+    "",
+    "출력 형식(반드시 지킬 것): 페이지마다 아래처럼 구분선 줄 다음에 그 페이지의 글자를 쓰고, 다른 말은 쓰지 마세요.",
+    "===PAGE=== <페이지 번호>",
+    "<그 페이지의 글자>",
+  ].join("\n");
+}
+
 export interface ConceptSourceSection {
   pages: number[];
   title?: string;

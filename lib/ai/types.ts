@@ -1,8 +1,9 @@
 export type AiProvider = "gemini" | "openai" | "ollama";
 
 export interface AiImage {
+  /** An image type, or application/pdf (Gemini reads PDFs directly). */
   mimeType: string;
-  /** Base64-encoded image bytes, without the "data:...;base64," prefix. */
+  /** Base64-encoded file bytes, without the "data:...;base64," prefix. */
   data: string;
 }
 

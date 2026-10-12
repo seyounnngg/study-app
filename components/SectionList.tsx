@@ -198,7 +198,7 @@ export default function SectionList({
             />
           ) : (
             <p key={`scanned-${item.pageNumber}`} className="text-sm text-amber-500">
-              p.{item.pageNumber}: 텍스트를 추출할 수 없습니다 (스캔/이미지 페이지로 추정, OCR 미지원).
+              p.{item.pageNumber}: 읽을 수 있는 글자가 없는 페이지예요 (그림만 있거나 글자를 인식하지 못했어요).
             </p>
           ),
         )}
