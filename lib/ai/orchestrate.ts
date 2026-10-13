@@ -40,10 +40,17 @@ export async function runWithFallback(
 
   const geminiMessage = geminiErr instanceof Error ? geminiErr.message : String(geminiErr);
   const geminiReason = fallbackReasonFor("Gemini", geminiErr);
+  // Logged (and kept in the reason) so a deployment quietly running on
+  // OpenAI shows *why* — a missing key, quota, an outage — not just that.
+  console.warn(`[ai] Gemini failed on all ${geminiKeys.length} key(s), falling back to OpenAI: ${geminiMessage}`);
 
   try {
     const result = await completeWithOpenAI(prompt, image);
-    return { ...result, fellBack: true, fallbackReason: `${geminiReason} OpenAI로 전환했습니다.` };
+    return {
+      ...result,
+      fellBack: true,
+      fallbackReason: `${geminiReason} OpenAI로 전환했습니다. (${geminiMessage.slice(0, 200)})`,
+    };
   } catch (openaiErr) {
     const openaiMessage = openaiErr instanceof Error ? openaiErr.message : String(openaiErr);
     const openaiReason = fallbackReasonFor("OpenAI", openaiErr);
