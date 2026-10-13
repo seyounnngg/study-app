@@ -5,7 +5,6 @@ import { batchTranslatePrompt } from "@/lib/ai/prompts";
 import { translatePage } from "@/lib/ai/tasks";
 import type { ExtractedPage } from "@/lib/pdf/extractPages";
 import { explainSectionsBatch } from "@/lib/library/explainSections";
-import { ocrScannedPages } from "@/lib/library/ocrPages";
 import { appendSections, getDocumentPages, getDocumentSections, updateDocumentStatus } from "@/lib/library/store";
 import type { Section } from "@/lib/library/types";
 
@@ -195,11 +194,6 @@ export async function translateDocument(docId: string): Promise<void> {
   const superseded = () => activeRuns.get(docId) !== run;
 
   try {
-    // Pages without a text layer get read by Gemini first, then translated
-    // along with the rest.
-    await ocrScannedPages(docId).catch((err) => console.error(`[library] OCR failed for ${docId}:`, err));
-    if (superseded()) return;
-
     const existing = await getDocumentSections(docId);
     const done = new Set(existing.flatMap((s) => s.pages));
     const pages = (await getDocumentPages(docId)).filter((p) => !p.scanned && !done.has(p.pageNumber));
@@ -220,9 +214,16 @@ export async function translateDocument(docId: string): Promise<void> {
     const unexplained = existing.filter((s) => !s.explain && !s.translatedText.startsWith(FAILED_PREFIX));
     for (const batch of batchByChars(unexplained, config.libraryChunkMaxChars)) queueExplain(batch);
 
-    async function translateOne(chunk: ExtractedPage[], keys: string[]) {
+    // One chunk at a time. Two Gemini projects, each chunk tries both (order
+    // alternated per chunk so load spreads evenly) before ever paying for
+    // OpenAI — one project hitting its free-tier limit doesn't mean the
+    // other one is out too.
+    const translateKeyPair = [config.geminiApiKeyTranslateA, config.geminiApiKeyTranslateB];
+    for (const [i, chunk] of chunks.entries()) {
+      if (superseded()) return;
       try {
-        const sections = await translateChunk(chunk, keys);
+        const keysForChunk = i % 2 === 0 ? translateKeyPair : [...translateKeyPair].reverse();
+        const sections = await translateChunk(chunk, keysForChunk);
         if (superseded()) return;
         await appendSections(docId, sections);
         queueExplain(sections);
@@ -238,20 +239,6 @@ export async function translateDocument(docId: string): Promise<void> {
         await appendSections(docId, errorSections);
       }
     }
-
-    // Two workers, one per translation project, each pulling the next chunk
-    // off a shared queue — roughly halves the time for long documents. Each
-    // leads with its own key and falls back to the other's. Sections land
-    // out of page order, which is fine: every reader sorts by page.
-    let next = 0;
-    async function worker(keys: string[]) {
-      while (next < chunks.length && !superseded()) {
-        const chunk = chunks[next++];
-        await translateOne(chunk, keys);
-      }
-    }
-    const { geminiApiKeyTranslateA: a, geminiApiKeyTranslateB: b } = config;
-    await Promise.all([worker([a, b]), worker([b, a])]);
 
     await Promise.all(explainJobs);
     if (!superseded()) await updateDocumentStatus(docId, "ready");

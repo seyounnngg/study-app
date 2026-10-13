@@ -486,17 +486,6 @@ export async function fillSectionExplains(
   });
 }
 
-export async function saveDocumentPages(docId: string, pages: DocumentDetail["pages"]): Promise<void> {
-  return withDocLock(docId, async () => {
-    if (!(await getDocumentMeta(docId))) return;
-    await writeJson(documentPagesPath(docId), pages);
-  });
-}
-
-export async function readSourcePdf(docId: string): Promise<Buffer> {
-  return fs.readFile(documentSourcePath(docId));
-}
-
 export function getSourcePdfPath(docId: string): string {
   return documentSourcePath(docId);
 }
