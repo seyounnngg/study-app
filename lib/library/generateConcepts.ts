@@ -3,7 +3,7 @@ import { config } from "@/lib/config";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { conceptsPrompt, singleConceptPrompt, type ConceptSourceSection } from "@/lib/ai/prompts";
 import type { FallbackResult } from "@/lib/ai/types";
-import { nextConceptsTutorKeys } from "@/lib/ai/keyPairs";
+import { nextConceptsTutorKeys } from "@/lib/ai/keyRotation";
 import { getDocument, getDocumentConcepts, replaceConcept, saveDocumentConcepts } from "@/lib/library/store";
 import type { Concept, ConceptsData } from "@/lib/library/types";
 

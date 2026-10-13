@@ -4,6 +4,7 @@ import { runWithFallback } from "@/lib/ai/orchestrate";
 import { batchTranslatePrompt } from "@/lib/ai/prompts";
 import { translatePage } from "@/lib/ai/tasks";
 import type { ExtractedPage } from "@/lib/pdf/extractPages";
+import { nextTranslateKeys, rotateKeys, translateKeys } from "@/lib/ai/keyRotation";
 import { explainSectionsBatch } from "@/lib/library/explainSections";
 import { appendSections, getDocumentPages, getDocumentSections, updateDocumentStatus } from "@/lib/library/store";
 import type { Section } from "@/lib/library/types";
@@ -151,7 +152,7 @@ export async function retranslateSection(docId: string, sectionPages: number[], 
   const pages = (await getDocumentPages(docId)).filter((p) => wanted.has(p.pageNumber) && !p.scanned);
   if (pages.length === 0) throw new Error("다시 번역할 수 있는 텍스트가 없습니다.");
 
-  const sections = await translateChunk(pages, [config.geminiApiKeyTranslateA, config.geminiApiKeyTranslateB]);
+  const sections = await translateChunk(pages, nextTranslateKeys());
   if (sections.length === 1) return sections[0];
   return {
     ...sections[0],
@@ -214,15 +215,15 @@ export async function translateDocument(docId: string): Promise<void> {
     const unexplained = existing.filter((s) => !s.explain && !s.translatedText.startsWith(FAILED_PREFIX));
     for (const batch of batchByChars(unexplained, config.libraryChunkMaxChars)) queueExplain(batch);
 
-    // One chunk at a time. Two Gemini projects, each chunk tries both (order
-    // alternated per chunk so load spreads evenly) before ever paying for
-    // OpenAI — one project hitting its free-tier limit doesn't mean the
-    // other one is out too.
-    const translateKeyPair = [config.geminiApiKeyTranslateA, config.geminiApiKeyTranslateB];
+    // One chunk at a time. Each chunk tries every translation project (which
+    // one goes first rotates per chunk so load spreads evenly) before ever
+    // paying for OpenAI — one project hitting its free-tier limit doesn't
+    // mean the others are out too.
+    const keys = translateKeys();
     for (const [i, chunk] of chunks.entries()) {
       if (superseded()) return;
       try {
-        const keysForChunk = i % 2 === 0 ? translateKeyPair : [...translateKeyPair].reverse();
+        const keysForChunk = rotateKeys(keys, i);
         const sections = await translateChunk(chunk, keysForChunk);
         if (superseded()) return;
         await appendSections(docId, sections);
