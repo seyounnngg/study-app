@@ -36,8 +36,35 @@ export function markGeminiQuotaExceeded(key: string, errorBody: unknown) {
   marks.set(key, { until: now.getTime() + waitMs, daily });
 }
 
+// Any other failed generate call (503 overload, 400 location/argument
+// errors, network) — remembered for a while so a deployment that keeps
+// falling back to OpenAI shows why on the status badge.
+interface FailureMark {
+  at: number;
+  status: number | null;
+  message: string;
+}
+const RECENT_FAILURE_MS = 30 * 60 * 1000;
+const failureStore = globalThis as typeof globalThis & { __geminiFailures?: Map<string, FailureMark> };
+const failures = (failureStore.__geminiFailures ??= new Map());
+
+export function recordGeminiFailure(key: string, status: number | null, message: string) {
+  failures.set(key, { at: Date.now(), status, message });
+}
+
+export function recentGeminiFailure(key: string): FailureMark | null {
+  const mark = failures.get(key);
+  if (!mark) return null;
+  if (Date.now() - mark.at > RECENT_FAILURE_MS) {
+    failures.delete(key);
+    return null;
+  }
+  return mark;
+}
+
 export function clearGeminiQuotaMark(key: string) {
   marks.delete(key);
+  failures.delete(key);
 }
 
 export function geminiQuotaMark(key: string): QuotaMark | null {

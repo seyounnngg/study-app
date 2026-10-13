@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 
 interface HealthStatus {
-  gemini: { label: string; ok: boolean; state: "ok" | "exhausted" | "error"; detail: string }[];
+  gemini: { label: string; ok: boolean; state: "ok" | "exhausted" | "failing" | "error"; detail: string }[];
   openai: { ok: boolean; detail: string };
   ollama: { ok: boolean; detail: string };
 }
@@ -11,6 +11,8 @@ interface HealthStatus {
 const DOT_COLORS = {
   ok: "bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.7)]",
   exhausted: "bg-amber-400 shadow-[0_0_6px_rgba(251,191,36,0.7)]",
+  // Key is fine but recent real requests failed (503, 400, network).
+  failing: "bg-orange-500 shadow-[0_0_6px_rgba(249,115,22,0.7)]",
   error: "bg-red-500 shadow-[0_0_6px_rgba(239,68,68,0.6)]",
 };
 
