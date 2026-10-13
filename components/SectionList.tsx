@@ -132,6 +132,9 @@ function SectionCard({
         <Markdown className="translation-body">{stripFigureLines(section.translatedText)}</Markdown>
         <p className="mt-1 text-xs text-neutral-600">
           {section.translateMeta.provider} · {section.translateMeta.durationMs}ms
+          {section.translateMeta.fallbackReason && (
+            <span className="mt-0.5 block text-amber-500/80">{section.translateMeta.fallbackReason}</span>
+          )}
         </p>
       </div>
 
