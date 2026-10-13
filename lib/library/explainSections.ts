@@ -1,5 +1,5 @@
 import { completeWithGemini } from "@/lib/ai/gemini";
-import { nextExplainKeys } from "@/lib/ai/keyPairs";
+import { nextExplainKeys } from "@/lib/ai/keyRotation";
 import { batchEasyExplainPrompt } from "@/lib/ai/prompts";
 import type { AiResult } from "@/lib/ai/types";
 import { fillSectionExplains } from "@/lib/library/store";

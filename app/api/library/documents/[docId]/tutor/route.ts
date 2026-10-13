@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { tutorPrompt, type TutorHistoryTurn } from "@/lib/ai/prompts";
-import { nextConceptsTutorKeys } from "@/lib/ai/keyPairs";
+import { nextConceptsTutorKeys } from "@/lib/ai/keyRotation";
 import { appendTutorMessages, createTutorThread, getDocument, saveTutorImage } from "@/lib/library/store";
 import type { AiImage } from "@/lib/ai/types";
 import { buildTutorContext } from "@/lib/library/tutorContext";

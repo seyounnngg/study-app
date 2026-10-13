@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { runWithFallback } from "@/lib/ai/orchestrate";
 import { documentSummaryPrompt } from "@/lib/ai/prompts";
-import { config } from "@/lib/config";
+import { nextTranslateKeys } from "@/lib/ai/keyRotation";
 import { getDocument, updateDocumentSummary } from "@/lib/library/store";
 
 export async function POST(_request: Request, ctx: RouteContext<"/api/library/documents/[docId]/summary">) {
@@ -24,10 +24,7 @@ export async function POST(_request: Request, ctx: RouteContext<"/api/library/do
     .join("\n\n");
 
   try {
-    const result = await runWithFallback(documentSummaryPrompt(fullText), undefined, [
-      config.geminiApiKeyTranslateA,
-      config.geminiApiKeyTranslateB,
-    ]);
+    const result = await runWithFallback(documentSummaryPrompt(fullText), undefined, nextTranslateKeys());
     const summary = {
       text: result.text,
       provider: result.provider,
