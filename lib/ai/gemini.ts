@@ -16,9 +16,8 @@ interface GeminiResponse {
   }>;
 }
 
-// No retries here on purpose: a 429/5xx on one Gemini key fails straight
-// through so runWithFallback moves on to the next key (then OpenAI) instead
-// of waiting out the rate limit.
+// A single attempt: retrying (only on 503, with backoff) and moving between
+// keys is runWithFallback's job — see lib/ai/orchestrate.ts.
 export async function completeWithGemini(prompt: string, image?: AiImage, apiKey?: string): Promise<AiResult> {
   const key = apiKey || config.geminiApiKey;
   if (!key) {
@@ -67,8 +66,5 @@ export async function completeWithGemini(prompt: string, image?: AiImage, apiKey
   if (response.status === 403 || (response.status === 400 && /api key/i.test(detail))) {
     throw new ProviderAuthError("gemini", `Gemini API 키가 유효하지 않습니다: ${detail}`);
   }
-  throw new ProviderUnavailableError(
-    "gemini",
-    `Gemini 요청 실패 (${response.status}): ${detail}`,
-  );
+  throw new ProviderUnavailableError("gemini", `Gemini 요청 실패 (${response.status}): ${detail}`, response.status);
 }

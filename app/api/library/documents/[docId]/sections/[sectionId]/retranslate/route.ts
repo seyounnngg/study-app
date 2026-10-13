@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { INTERACTIVE_RETRY } from "@/lib/ai/orchestrate";
 import { retranslateSection } from "@/lib/library/translateDocument";
 import { explainSectionsBatch } from "@/lib/library/explainSections";
 import { getDocument, getDocumentSections, replaceSection } from "@/lib/library/store";
@@ -24,7 +25,7 @@ export async function POST(
     // Rebuild the easy explanation too, like a full translation does, so a
     // block re-generate doesn't leave it behind. Best effort: if it fails the
     // block still has its new translation and the explain button works.
-    await explainSectionsBatch(docId, [replacement]).catch(() => undefined);
+    await explainSectionsBatch(docId, [replacement], INTERACTIVE_RETRY).catch(() => undefined);
     const saved = (await getDocumentSections(docId)).find((s) => s.id === replacement.id);
     return NextResponse.json({ section: saved ?? replacement });
   } catch (err) {

@@ -1,5 +1,5 @@
-import { completeWithGemini } from "@/lib/ai/gemini";
 import { nextExplainKeys } from "@/lib/ai/keyRotation";
+import { BACKGROUND_RETRY, completeWithGeminiKeys, type RetryPolicy } from "@/lib/ai/orchestrate";
 import { batchEasyExplainPrompt } from "@/lib/ai/prompts";
 import type { AiResult } from "@/lib/ai/types";
 import { fillSectionExplains } from "@/lib/library/store";
@@ -26,21 +26,21 @@ export function parseBatchExplain(raw: string, count: number, truncated: boolean
 // in one request. Gemini only: these are made ahead of time and may never be
 // opened, so if both explain keys are out of quota we skip instead of paying
 // for OpenAI — the per-section button still works (with the full fallback).
-export async function explainSectionsBatch(docId: string, sections: Section[]): Promise<void> {
+export async function explainSectionsBatch(
+  docId: string,
+  sections: Section[],
+  policy: RetryPolicy = BACKGROUND_RETRY,
+): Promise<void> {
   const targets = sections.filter((s) => !s.explain && s.translatedText.trim());
   if (targets.length === 0) return;
 
   const prompt = batchEasyExplainPrompt(targets.map((s, i) => ({ index: i + 1, text: s.translatedText })));
-  let result: AiResult | null = null;
-  for (const key of nextExplainKeys()) {
-    try {
-      result = await completeWithGemini(prompt, undefined, key);
-      break;
-    } catch {
-      // try the other explain key
-    }
+  let result: AiResult;
+  try {
+    result = await completeWithGeminiKeys(prompt, undefined, nextExplainKeys(), policy);
+  } catch {
+    return;
   }
-  if (!result) return;
 
   const truncated = result.finishReason !== undefined && result.finishReason !== "stop";
   const parsed = parseBatchExplain(result.text, targets.length, truncated);

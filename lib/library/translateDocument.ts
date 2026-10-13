@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { config } from "@/lib/config";
-import { runWithFallback } from "@/lib/ai/orchestrate";
+import { BACKGROUND_RETRY, INTERACTIVE_RETRY, runWithFallback, type RetryPolicy } from "@/lib/ai/orchestrate";
 import { batchTranslatePrompt } from "@/lib/ai/prompts";
 import { translatePage } from "@/lib/ai/tasks";
 import type { ExtractedPage } from "@/lib/pdf/extractPages";
@@ -92,9 +92,13 @@ export function parseBatchResponse(raw: string, expectedPages: number[]): Parsed
   return sections;
 }
 
-async function translateChunk(pages: ExtractedPage[], geminiApiKeys: string[]): Promise<Section[]> {
+async function translateChunk(
+  pages: ExtractedPage[],
+  geminiApiKeys: string[],
+  policy: RetryPolicy = BACKGROUND_RETRY,
+): Promise<Section[]> {
   const prompt = batchTranslatePrompt(pages.map((p) => ({ pageNumber: p.pageNumber, text: p.text })));
-  const result = await runWithFallback(prompt, undefined, geminiApiKeys);
+  const result = await runWithFallback(prompt, undefined, geminiApiKeys, policy);
 
   const expectedPages = pages.map((p) => p.pageNumber);
   const truncated =
@@ -123,7 +127,7 @@ async function translateChunk(pages: ExtractedPage[], geminiApiKeys: string[]): 
   // chunk's pages individually so we never silently drop content.
   return Promise.all(
     pages.map(async (page): Promise<Section> => {
-      const outcome = await translatePage(page.text, "auto", geminiApiKeys);
+      const outcome = await translatePage(page.text, "auto", geminiApiKeys, policy);
       if (outcome.mode !== "single") {
         throw new Error("translatePage returned a compare outcome for mode 'auto'");
       }
@@ -152,7 +156,8 @@ export async function retranslateSection(docId: string, sectionPages: number[], 
   const pages = (await getDocumentPages(docId)).filter((p) => wanted.has(p.pageNumber) && !p.scanned);
   if (pages.length === 0) throw new Error("다시 번역할 수 있는 텍스트가 없습니다.");
 
-  const sections = await translateChunk(pages, nextTranslateKeys());
+  // A block re-generate is watched on screen: short 503 retries only.
+  const sections = await translateChunk(pages, nextTranslateKeys(), INTERACTIVE_RETRY);
   if (sections.length === 1) return sections[0];
   return {
     ...sections[0],
