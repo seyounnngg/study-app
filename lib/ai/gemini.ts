@@ -1,5 +1,5 @@
 import { config } from "@/lib/config";
-import { clearGeminiQuotaMark, markGeminiQuotaExceeded } from "@/lib/ai/geminiQuota";
+import { clearGeminiQuotaMark, markGeminiQuotaExceeded, recordGeminiFailure } from "@/lib/ai/geminiQuota";
 import { type AiImage, type AiResult, ProviderAuthError, ProviderUnavailableError } from "@/lib/ai/types";
 
 interface GeminiErrorBody {
@@ -39,6 +39,7 @@ export async function completeWithGemini(prompt: string, image?: AiImage, apiKey
     });
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
+    recordGeminiFailure(key, null, message);
     throw new ProviderUnavailableError("gemini", `Gemini에 연결할 수 없습니다: ${message}`);
   }
 
@@ -57,12 +58,17 @@ export async function completeWithGemini(prompt: string, image?: AiImage, apiKey
   }
 
   const body = (await response.json().catch(() => ({}))) as GeminiErrorBody;
+  const detail = body.error?.message ?? "알 수 없는 오류";
   if (response.status === 429) markGeminiQuotaExceeded(key, body);
-  if (response.status === 400 || response.status === 403) {
-    throw new ProviderAuthError("gemini", `Gemini API 키가 유효하지 않습니다: ${body.error?.message ?? ""}`);
+  else recordGeminiFailure(key, response.status, detail);
+  // A 400 is only a bad key when Google says so — it's also what an
+  // unsupported server location or an oversized request returns, which used
+  // to be mislabeled "키가 유효하지 않습니다".
+  if (response.status === 403 || (response.status === 400 && /api key/i.test(detail))) {
+    throw new ProviderAuthError("gemini", `Gemini API 키가 유효하지 않습니다: ${detail}`);
   }
   throw new ProviderUnavailableError(
     "gemini",
-    `Gemini 요청 실패 (${response.status}): ${body.error?.message ?? "알 수 없는 오류"}`,
+    `Gemini 요청 실패 (${response.status}): ${detail}`,
   );
 }

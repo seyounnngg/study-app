@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import OpenAI from "openai";
 import { config } from "@/lib/config";
-import { geminiQuotaMark } from "@/lib/ai/geminiQuota";
+import { geminiQuotaMark, recentGeminiFailure } from "@/lib/ai/geminiQuota";
 
 // One light per Gemini project. Ordered to match the deployment's env var
 // list, which maps 1:1 onto the AI Studio projects "Study App" 1-6, so the
@@ -15,7 +15,7 @@ const GEMINI_KEYS = [
   { label: "CONCEPTS_TUTOR_B", key: () => config.geminiApiKeyConceptsTutorB },
 ];
 
-type GeminiState = "ok" | "exhausted" | "error";
+type GeminiState = "ok" | "exhausted" | "failing" | "error";
 
 function formatKst(ms: number): string {
   return new Date(ms).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "numeric", minute: "2-digit" });
@@ -34,6 +34,16 @@ async function checkGemini(
       ? `오늘 무료 한도 소진 (${formatKst(mark.until)}에 초기화)`
       : `분당 한도 초과 (${formatKst(mark.until)}쯤 풀림)`;
     return { label, ok: false, state: "exhausted", detail };
+  }
+  const failure = recentGeminiFailure(key);
+  if (failure) {
+    const code = failure.status ? ` (${failure.status})` : "";
+    return {
+      label,
+      ok: false,
+      state: "failing",
+      detail: `${formatKst(failure.at)} 요청 실패${code}: ${failure.message.slice(0, 160)}`,
+    };
   }
   try {
     // Fetching model metadata (rather than generating content) checks the
