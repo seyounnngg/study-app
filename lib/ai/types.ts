@@ -31,6 +31,8 @@ export class ProviderUnavailableError extends Error {
   constructor(
     public provider: AiProvider,
     message: string,
+    /** HTTP status when the provider answered with an error (absent for network failures). */
+    public status?: number,
   ) {
     super(message);
     this.name = "ProviderUnavailableError";
