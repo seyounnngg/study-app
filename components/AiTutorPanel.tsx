@@ -13,6 +13,9 @@ interface AiTutorPanelProps {
   onThreadsChange: (threads: TutorThread[]) => void;
   currentPage?: number;
   onJumpToPage?: (pageNumber: number) => void;
+  // Bumped whenever the tutor tab is brought up (tab click or "AI 튜터에게
+  // 묻기"), to put the cursor straight into the question box.
+  focusRequest?: number;
 }
 
 // A "새 채팅" click (or the first message sent with nothing selected) needs a
@@ -48,6 +51,7 @@ export default function AiTutorPanel({
   onThreadsChange,
   currentPage,
   onJumpToPage,
+  focusRequest = 0,
 }: AiTutorPanelProps) {
   const [threads, setThreads] = useState<TutorThread[]>(initialThreads);
   const [activeThreadId, setActiveThreadId] = useState<string | null>(() => sortByRecent(initialThreads)[0]?.id ?? null);
@@ -63,6 +67,7 @@ export default function AiTutorPanel({
   const [error, setError] = useState<string | null>(null);
   const bottomRef = useRef<HTMLDivElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const inputRef = useRef<HTMLTextAreaElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   // Tracks whether the user was already at the bottom right before this
   // update — only auto-scroll in that case, so reading up through earlier
@@ -116,6 +121,16 @@ export default function AiTutorPanel({
     if (quote) setView("chat");
   }
 
+  // Focus happens in an effect, i.e. after the render that shows the tab /
+  // chat view has been committed — a hidden (visibility: hidden) box can't
+  // take focus. preventScroll keeps the message list where the
+  // scroll-to-latest logic put it.
+  const [focusTick, setFocusTick] = useState(0);
+  const focusInput = () => setFocusTick((n) => n + 1);
+  useEffect(() => {
+    if (focusRequest > 0 || focusTick > 0) inputRef.current?.focus({ preventScroll: true });
+  }, [focusRequest, focusTick]);
+
   function handleSelectThread(id: string) {
     if (id !== activeThreadId) {
       setError(null);
@@ -124,6 +139,7 @@ export default function AiTutorPanel({
     }
     setActiveThreadId(id);
     setView("chat");
+    focusInput();
   }
 
   function handleDeleteThread(id: string) {
@@ -148,6 +164,7 @@ export default function AiTutorPanel({
     if (existingDraft) {
       setActiveThreadId(existingDraft.id);
       setView("chat");
+      focusInput();
       return;
     }
     const now = new Date().toISOString();
@@ -155,6 +172,7 @@ export default function AiTutorPanel({
     setThreads((prev) => [draft, ...prev]);
     setActiveThreadId(draft.id);
     setView("chat");
+    focusInput();
   }
 
   function startRenameThread() {
@@ -477,6 +495,7 @@ export default function AiTutorPanel({
             <ImageIcon className="h-4.5 w-4.5" />
           </button>
           <textarea
+            ref={inputRef}
             value={input}
             onChange={(e) => setInput(e.target.value)}
             onKeyDown={(e) => {
