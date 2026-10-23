@@ -114,6 +114,17 @@ export default function DocumentViewer({
   const [nameDraft, setNameDraft] = useState("");
   const [pollNonce, setPollNonce] = useState(0);
   const [rightTab, setRightTab] = useState<RightTab>(initialTab ?? "translate");
+  const [tutorFocusRequest, setTutorFocusRequest] = useState(0);
+  function openTutor() {
+    setRightTab("tutor");
+    setTutorFocusRequest((n) => n + 1);
+  }
+  // Leaving the tutor tab only hides it (visibility), so the question box
+  // would keep focus and silently swallow typing — let go of it.
+  function openTab(tab: "translate" | "concepts") {
+    if (rightTab === "tutor") (document.activeElement as HTMLElement | null)?.blur();
+    setRightTab(tab);
+  }
   const [pendingQuote, setPendingQuote] = useState<string | null>(null);
   const [generatingConcepts, setGeneratingConcepts] = useState(false);
   const [conceptsError, setConceptsError] = useState<string | null>(null);
@@ -159,7 +170,7 @@ export default function DocumentViewer({
   function handleAskTutor() {
     if (!selection) return;
     setPendingQuote(selection.text);
-    setRightTab("tutor");
+    openTutor();
     clearSelection();
     window.getSelection()?.removeAllRanges();
   }
@@ -289,7 +300,7 @@ export default function DocumentViewer({
                   mid-word. */}
               <div className="flex shrink-0 items-center gap-1 overflow-x-auto border-b border-white/[0.06] px-3 py-2">
                 <button
-                  onClick={() => setRightTab("translate")}
+                  onClick={() => openTab("translate")}
                   className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                     rightTab === "translate" ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:text-neutral-300"
                   }`}
@@ -297,7 +308,7 @@ export default function DocumentViewer({
                   설명
                 </button>
                 <button
-                  onClick={() => setRightTab("concepts")}
+                  onClick={() => openTab("concepts")}
                   className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                     rightTab === "concepts" ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:text-neutral-300"
                   }`}
@@ -305,7 +316,7 @@ export default function DocumentViewer({
                   개념
                 </button>
                 <button
-                  onClick={() => setRightTab("tutor")}
+                  onClick={openTutor}
                   className={`flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
                     rightTab === "tutor" ? "bg-white/[0.08] text-neutral-100" : "text-neutral-500 hover:text-neutral-300"
                   }`}
@@ -376,6 +387,7 @@ export default function DocumentViewer({
                     onThreadsChange={handleTutorThreadsChange}
                     currentPage={viewedPage}
                     onJumpToPage={handleJumpToPage}
+                    focusRequest={tutorFocusRequest}
                   />
                 </div>
               </div>
