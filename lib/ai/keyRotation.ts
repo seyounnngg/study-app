@@ -19,6 +19,10 @@ function conceptsTutorKeys(): string[] {
   );
 }
 
+export function allGeminiKeys(): string[] {
+  return [...new Set([...translateKeys(), ...explainKeys(), ...conceptsTutorKeys()])];
+}
+
 // The keys starting from position `start` and wrapping around.
 export function rotateKeys(keys: string[], start: number): string[] {
   if (keys.length === 0) return keys;

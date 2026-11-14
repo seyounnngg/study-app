@@ -1,4 +1,6 @@
 import { completeWithGemini } from "@/lib/ai/gemini";
+import { geminiUsageToday, isGeminiKeyHealthy } from "@/lib/ai/geminiQuota";
+import { allGeminiKeys } from "@/lib/ai/keyRotation";
 import { completeWithOpenAI } from "@/lib/ai/openai";
 import { completeWithOllama } from "@/lib/ai/ollama";
 import {
@@ -50,10 +52,15 @@ export async function completeWithGeminiKeys(
   image: AiImage | undefined,
   keys: (string | undefined)[],
   policy: RetryPolicy,
-  deps: { call?: typeof completeWithGemini; wait?: (ms: number) => Promise<unknown> } = {},
+  deps: {
+    call?: typeof completeWithGemini;
+    wait?: (ms: number) => Promise<unknown>;
+    spareKeys?: () => string[];
+  } = {},
 ): Promise<AiResult> {
   const call = deps.call ?? completeWithGemini;
   const wait = deps.wait ?? sleep;
+  const tried = new Set(keys);
   const pool = [...keys];
   let position = 0;
   let retries = 0;
@@ -77,7 +84,27 @@ export async function completeWithGeminiKeys(
       }
     }
   }
+
+  // The feature's own keys are all spent: borrow other features' keys — only
+  // ones that look healthy, least-used today first — one try each, no
+  // waiting. A congested model (503) can still turn these away too.
+  for (const key of (deps.spareKeys ?? spareGeminiKeys)().filter((k) => !tried.has(k)).slice(0, MAX_SPARE_KEYS)) {
+    try {
+      console.warn(`[ai] own Gemini keys failed, borrowing a spare key (…${key.slice(-4)})`);
+      return await call(prompt, image, key);
+    } catch (err) {
+      lastErr = err;
+    }
+  }
   throw lastErr;
+}
+
+const MAX_SPARE_KEYS = 3;
+
+function spareGeminiKeys(): string[] {
+  return allGeminiKeys()
+    .filter(isGeminiKeyHealthy)
+    .sort((a, b) => geminiUsageToday(a) - geminiUsageToday(b));
 }
 
 // Gemini only — trying every given Gemini project, since one project hitting
