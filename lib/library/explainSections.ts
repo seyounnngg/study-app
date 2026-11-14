@@ -23,9 +23,8 @@ export function parseBatchExplain(raw: string, count: number, truncated: boolean
 }
 
 // Pre-generates easy explanations for a batch of freshly translated sections
-// in one request. Gemini only: these are made ahead of time and may never be
-// opened, so if both explain keys are out of quota we skip instead of paying
-// for OpenAI — the per-section button still works (with the full fallback).
+// in one request. If the explain keys all fail the batch is just skipped —
+// the per-section button can still make each one on demand.
 export async function explainSectionsBatch(
   docId: string,
   sections: Section[],

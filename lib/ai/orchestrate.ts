@@ -10,12 +10,6 @@ import {
   ProviderUnavailableError,
 } from "@/lib/ai/types";
 
-function fallbackReasonFor(provider: string, err: unknown): string {
-  if (err instanceof ProviderAuthError) return `${provider} 키가 유효하지 않아`;
-  if (err instanceof ProviderUnavailableError) return `${provider}를 사용할 수 없어`;
-  return `${provider}에서 알 수 없는 오류가 발생해`;
-}
-
 export interface RetryPolicy {
   /** How many times a 503 may be retried before giving up on Gemini. */
   maxRetries: number;
@@ -23,10 +17,10 @@ export interface RetryPolicy {
 
 // 503 "model is experiencing high demand" is Google-side congestion that
 // usually clears within seconds, so it's worth waiting a little rather than
-// paying OpenAI. Background work (translation and the explanations made
+// failing the request. Background work (translation and the explanations made
 // alongside it) can afford the full schedule — 2→4→8→16→32s, ~1 minute at
 // worst. Anything a user is watching (tutor, explain button, block
-// re-generate, concepts, summary) only gets 2s→4s before OpenAI takes over.
+// re-generate, concepts, summary) only gets 2s→4s before it gives up.
 export const BACKGROUND_RETRY: RetryPolicy = { maxRetries: 5 };
 export const INTERACTIVE_RETRY: RetryPolicy = { maxRetries: 2 };
 
@@ -86,11 +80,10 @@ export async function completeWithGeminiKeys(
   throw lastErr;
 }
 
-// Gemini free tier first (no cost) — trying every given Gemini project
-// before giving up to it, since one project hitting a free-tier rate limit
-// doesn't mean a sibling project sharing the same call (e.g. translation's
-// round-robin keys) is also rate-limited. OpenAI is the paid safety net,
-// local Ollama the last resort if both hosted providers are unreachable.
+// Gemini only — trying every given Gemini project, since one project hitting
+// a free-tier rate limit doesn't mean a sibling project sharing the same call
+// (e.g. translation's round-robin keys) is also rate-limited. If they all
+// fail the request fails; there is deliberately no paid OpenAI fallback.
 export async function runWithFallback(
   prompt: string,
   image?: AiImage,
@@ -108,36 +101,15 @@ export async function runWithFallback(
   }
 
   const geminiMessage = geminiErr instanceof Error ? geminiErr.message : String(geminiErr);
-  const geminiReason = fallbackReasonFor("Gemini", geminiErr);
-  // Logged (and kept in the reason) so a deployment quietly running on
-  // OpenAI shows *why* — a missing key, quota, an outage — not just that.
-  console.warn(`[ai] Gemini failed (${geminiKeys.length} key(s)), falling back to OpenAI: ${geminiMessage}`);
+  console.warn(`[ai] Gemini failed (${geminiKeys.length} key(s)): ${geminiMessage}`);
 
+  // No OpenAI fallback (turned off on purpose: Gemini only, no paid API).
+  // Local Ollama is still tried, which only exists on a dev machine.
   try {
-    const result = await completeWithOpenAI(prompt, image);
-    return {
-      ...result,
-      fellBack: true,
-      fallbackReason: `${geminiReason} OpenAI로 전환했습니다. (${geminiMessage.slice(0, 200)})`,
-    };
-  } catch (openaiErr) {
-    const openaiMessage = openaiErr instanceof Error ? openaiErr.message : String(openaiErr);
-    const openaiReason = fallbackReasonFor("OpenAI", openaiErr);
-
-    try {
-      const result = await completeWithOllama(prompt, image);
-      return {
-        ...result,
-        fellBack: true,
-        fallbackReason: `Gemini, OpenAI 모두 사용할 수 없어(${openaiReason}) 로컬 Ollama로 전환했습니다.`,
-      };
-    } catch (ollamaErr) {
-      const ollamaMessage = ollamaErr instanceof Error ? ollamaErr.message : String(ollamaErr);
-      // Surface all three failures — silently showing only the last
-      // error hides which upstream provider actually caused the chain
-      // to fall through to Ollama.
-      throw new Error(`Gemini 실패: ${geminiMessage} / OpenAI 실패: ${openaiMessage} / Ollama 실패: ${ollamaMessage}`);
-    }
+    const result = await completeWithOllama(prompt, image);
+    return { ...result, fellBack: true, fallbackReason: "Gemini를 사용할 수 없어 로컬 Ollama로 전환했습니다." };
+  } catch {
+    throw new Error(`Gemini 요청에 실패했습니다: ${geminiMessage}`);
   }
 }
 

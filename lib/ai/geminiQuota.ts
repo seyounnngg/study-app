@@ -38,7 +38,7 @@ export function markGeminiQuotaExceeded(key: string, errorBody: unknown) {
 
 // Any other failed generate call (503 overload, 400 location/argument
 // errors, network) — remembered for a while so a deployment that keeps
-// falling back to OpenAI shows why on the status badge.
+// failing shows why on the status badge.
 interface FailureMark {
   at: number;
   status: number | null;

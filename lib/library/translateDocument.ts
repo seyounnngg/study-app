@@ -221,9 +221,8 @@ export async function translateDocument(docId: string): Promise<void> {
     for (const batch of batchByChars(unexplained, config.libraryChunkMaxChars)) queueExplain(batch);
 
     // One chunk at a time. Each chunk tries every translation project (which
-    // one goes first rotates per chunk so load spreads evenly) before ever
-    // paying for OpenAI — one project hitting its free-tier limit doesn't
-    // mean the others are out too.
+    // one goes first rotates per chunk so load spreads evenly) — one project
+    // hitting its free-tier limit doesn't mean the others are out too.
     const keys = translateKeys();
     for (const [i, chunk] of chunks.entries()) {
       if (superseded()) return;
