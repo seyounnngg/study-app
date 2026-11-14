@@ -76,3 +76,33 @@ export function geminiQuotaMark(key: string): QuotaMark | null {
   }
   return mark;
 }
+
+// Requests sent per key since the last free-tier reset (midnight Pacific),
+// so spare keys can be picked least-used first. In memory: a restart starts
+// the count over, which only makes the pick a little less even.
+interface UsageCount {
+  day: string;
+  count: number;
+}
+const usageStore = globalThis as typeof globalThis & { __geminiUsage?: Map<string, UsageCount> };
+const usage = (usageStore.__geminiUsage ??= new Map());
+
+function pacificDay(now = new Date()): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(now);
+}
+
+export function recordGeminiUse(key: string) {
+  const day = pacificDay();
+  const current = usage.get(key);
+  usage.set(key, { day, count: current?.day === day ? current.count + 1 : 1 });
+}
+
+export function geminiUsageToday(key: string): number {
+  const current = usage.get(key);
+  return current?.day === pacificDay() ? current.count : 0;
+}
+
+// Healthy = not known to be out of quota and no failed request lately.
+export function isGeminiKeyHealthy(key: string): boolean {
+  return !geminiQuotaMark(key) && !recentGeminiFailure(key);
+}

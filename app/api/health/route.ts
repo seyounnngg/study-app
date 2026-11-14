@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { config } from "@/lib/config";
-import { geminiQuotaMark, recentGeminiFailure } from "@/lib/ai/geminiQuota";
+import { geminiQuotaMark, geminiUsageToday, recentGeminiFailure } from "@/lib/ai/geminiQuota";
 
 // One light per Gemini project, in GEMINI_API_KEYS order, which maps 1:1
 // onto the AI Studio projects "Study App" 1-9 — the n-th light is the n-th
@@ -61,7 +61,7 @@ async function checkGemini(
       const message = (body as { error?: { message?: string } })?.error?.message;
       return { label, ok: false, state: "error", detail: message ?? `Gemini 응답 오류 (${res.status})` };
     }
-    return { label, ok: true, state: "ok", detail: "정상" };
+    return { label, ok: true, state: "ok", detail: `정상 · 오늘 ${geminiUsageToday(key)}회 사용` };
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     return { label, ok: false, state: "error", detail: `Gemini에 연결할 수 없습니다: ${message}` };

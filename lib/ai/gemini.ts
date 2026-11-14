@@ -1,5 +1,5 @@
 import { config } from "@/lib/config";
-import { clearGeminiQuotaMark, markGeminiQuotaExceeded, recordGeminiFailure } from "@/lib/ai/geminiQuota";
+import { clearGeminiQuotaMark, markGeminiQuotaExceeded, recordGeminiFailure, recordGeminiUse } from "@/lib/ai/geminiQuota";
 import { type AiImage, type AiResult, ProviderAuthError, ProviderUnavailableError } from "@/lib/ai/types";
 
 interface GeminiErrorBody {
@@ -24,6 +24,7 @@ export async function completeWithGemini(prompt: string, image?: AiImage, apiKey
     throw new ProviderAuthError("gemini", "GEMINI_API_KEY가 설정되지 않았습니다.");
   }
 
+  recordGeminiUse(key);
   const start = Date.now();
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${config.geminiModel}:generateContent`;
   const parts: Array<{ text?: string; inlineData?: { mimeType: string; data: string } }> = [{ text: prompt }];
