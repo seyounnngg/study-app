@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import OpenAI from "openai";
 import { config } from "@/lib/config";
 import { geminiQuotaMark, recentGeminiFailure } from "@/lib/ai/geminiQuota";
 
@@ -69,24 +68,6 @@ async function checkGemini(
   }
 }
 
-async function checkOpenAI(): Promise<{ ok: boolean; detail: string }> {
-  if (!config.openaiApiKey) {
-    return { ok: false, detail: "OPENAI_API_KEY가 설정되지 않았습니다." };
-  }
-  try {
-    const client = new OpenAI({ apiKey: config.openaiApiKey, baseURL: config.openaiBaseUrl });
-    await client.models.list();
-    return { ok: true, detail: "정상" };
-  } catch (err) {
-    const status = (err as { status?: number })?.status;
-    if (status === 401) {
-      return { ok: false, detail: "API 키가 유효하지 않습니다 (회수되었을 수 있음)." };
-    }
-    const message = err instanceof Error ? err.message : String(err);
-    return { ok: false, detail: message };
-  }
-}
-
 async function checkOllama(): Promise<{ ok: boolean; detail: string }> {
   try {
     const res = await fetch(`${config.ollamaBaseUrl}/api/tags`);
@@ -106,10 +87,9 @@ async function checkOllama(): Promise<{ ok: boolean; detail: string }> {
 }
 
 export async function GET() {
-  const [gemini, openai, ollama] = await Promise.all([
+  const [gemini, ollama] = await Promise.all([
     Promise.all(GEMINI_KEYS.map((g) => checkGemini(g.label, g.key()))),
-    checkOpenAI(),
     checkOllama(),
   ]);
-  return NextResponse.json({ gemini, openai, ollama });
+  return NextResponse.json({ gemini, ollama });
 }

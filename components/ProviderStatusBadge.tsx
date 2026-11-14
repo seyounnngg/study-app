@@ -4,7 +4,6 @@ import { useEffect, useState } from "react";
 
 interface HealthStatus {
   gemini: { label: string; ok: boolean; state: "ok" | "exhausted" | "failing" | "error"; detail: string }[];
-  openai: { ok: boolean; detail: string };
   ollama: { ok: boolean; detail: string };
 }
 
@@ -49,9 +48,6 @@ export default function ProviderStatusBadge() {
           ))}
         </span>
         Gemini
-      </span>
-      <span className="flex items-center gap-1.5" title={status.openai.detail}>
-        <Dot ok={status.openai.ok} /> OpenAI
       </span>
       <span className="flex items-center gap-1.5" title={status.ollama.detail}>
         <Dot ok={status.ollama.ok} /> Ollama
